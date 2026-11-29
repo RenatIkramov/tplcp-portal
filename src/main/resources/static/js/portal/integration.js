@@ -6,12 +6,15 @@
    документов обмена: учёт перемещений в остатках, расписание ночной
    сверки и три соответствия — адрес WMS склада (склады в API WMS —
    разные порты), код клиента в WMS, код качества WMS → качество портала.
-   Ниже — журнал сверок остатков и кнопка «Сверить сейчас».
+   Ниже — хранилище файлов, срок жизни завершённых документов (V164:
+   своя кнопка сохранения и «Убрать сейчас»), журнал сверок остатков
+   и кнопка «Сверить сейчас».
 
    Сохраняется всё одной кнопкой. Отказ сервера показывается здесь же,
    в блоке, а не только плашкой.
 
-   Сервер: WmsSettingsController (/api/admin/wms-settings, /api/admin/stock-sync).
+   Сервер: WmsSettingsController (/api/admin/wms-settings, /api/admin/stock-sync),
+   DocumentRetentionController (/api/admin/document-retention).
    ===================================================================== */
 
 (function(){
@@ -26,10 +29,10 @@
 
   /**
    * @type {{settings: any, runs: any[], error: string, saving: boolean, syncing: boolean,
-   *         openRun: string | null, diff: any[], storage: any}}
+   *         openRun: string | null, diff: any[], storage: any, retention: any, cleaning: boolean}}
    */
   const state = {settings: null, runs: [], error: '', saving: false, syncing: false, openRun: null, diff: [],
-                 storage: null};
+                 storage: null, retention: null, cleaning: false};
 
   const panel = () => document.getElementById('admin-sub-wms');
 
@@ -38,6 +41,7 @@
       state.settings = await api('GET', '/api/admin/wms-settings');
       state.runs = await api('GET', '/api/admin/stock-sync') || [];
       state.storage = await api('GET', '/api/admin/file-storage');
+      state.retention = await api('GET', '/api/admin/document-retention');
       state.error = '';
     } catch (e){
       state.error = messageOf(e);
@@ -221,10 +225,33 @@
       + '</div>';
   }
 
+  /** Завершённые документы (V164): срок и итог последней уборки. */
+  function retentionHtml(){
+    const r = state.retention;
+    if (!r) return '';
+    const c = r.lastCleanup;
+    const result = c
+        ? esc(T_('integration.text.cleanup_result', {at: PORTAL.dateTimeText(c.at), receipts: c.receipts,
+            orders: c.orders, transfers: c.transfers, files: c.files, kept: c.kept}))
+        : esc(T_('integration.text.cleanup_never'));
+    return '<div class="section-title">' + esc(T_('integration.title.documents')) + '</div>'
+      + '<div class="hint" style="margin:-6px 0 10px;">' + esc(T_('integration.hint.documents')) + '</div>'
+      + '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">'
+      + '<label style="display:flex;gap:8px;align-items:center;">' + esc(T_('integration.label.retention_days'))
+      + ' <input type="number" id="docRetentionDays" min="1" max="365" style="width:90px;" value="' + esc(r.days ?? '') + '"'
+      + PORTAL.callOnInput('PORTAL.integration.setRetention', PORTAL.VALUE) + '></label>'
+      + '<button type="button" class="btn" id="docRetentionSave"' + PORTAL.call('PORTAL.integration.saveRetention') + '>'
+      + esc(T_('common.button.save')) + '</button>'
+      + '<button type="button" class="btn ghost" id="docCleanNow"' + (state.cleaning ? ' disabled' : '')
+      + PORTAL.call('PORTAL.integration.cleanNow') + '>' + esc(T_('integration.button.clean_now')) + '</button></div>'
+      + '<div style="display:flex;gap:12px;padding:8px 0 0;"><div style="width:200px;color:var(--muted);">'
+      + esc(T_('integration.label.last_cleanup')) + '</div><div id="docCleanResult" style="flex:1;">' + result + '</div></div>';
+  }
+
   function render(){
     const host = panel();
     if (!host) return;
-    host.innerHTML = state.settings ? settingsHtml() + storageHtml() + logHtml() : errorBox();
+    host.innerHTML = state.settings ? settingsHtml() + storageHtml() + retentionHtml() + logHtml() : errorBox();
   }
 
   /* ======================= Действия ======================= */
@@ -272,6 +299,33 @@
       render();
     },
 
+    setRetention(value){ if (state.retention) state.retention.days = value; },
+
+    async saveRetention(){
+      if (!state.retention) return;
+      try {
+        state.retention = await api('PUT', '/api/admin/document-retention',
+            {days: state.retention.days === '' ? null : Number(state.retention.days)});
+        say(T_('integration.message.retention_saved'));
+      } catch (e){
+        say(messageOf(e));
+      }
+      render();
+    },
+
+    async cleanNow(){
+      if (state.cleaning) return;
+      state.cleaning = true;
+      render();
+      try {
+        state.retention = await api('POST', '/api/admin/document-retention/run');
+      } catch (e){
+        say(messageOf(e));
+      }
+      state.cleaning = false;
+      render();
+    },
+
     async syncNow(){
       if (state.syncing) return;
       state.syncing = true;
@@ -308,7 +362,7 @@
   function install(){
     if (PORTAL.adminTabs) PORTAL.adminTabs.onOpen('wms', load);
     else PORTAL.onAdminSub(sub => { if (sub === 'wms') load(); });
-    PORTAL.onSession(() => { state.settings = null; state.runs = []; state.openRun = null; });
+    PORTAL.onSession(() => { state.settings = null; state.runs = []; state.openRun = null; state.retention = null; });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', install);

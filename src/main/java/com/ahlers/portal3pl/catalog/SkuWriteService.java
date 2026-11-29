@@ -277,6 +277,7 @@ public class SkuWriteService {
     public List<Map<String, Object>> createPackaging(String skuId, Map<String, Object> values) {
         depositorScope.apply();
         requireEditor();
+        currentUser.requirePackagingsEnabled();
         requireSkuExists(skuId);
 
         Map<String, Object> clean = filter(values, SkuColumns.PACKAGING);
@@ -310,6 +311,7 @@ public class SkuWriteService {
     public List<Map<String, Object>> updatePackaging(String packagingId, Map<String, Object> values) {
         depositorScope.apply();
         requireEditor();
+        currentUser.requirePackagingsEnabled();
         String skuId = skuOfPackaging(packagingId);
 
         Map<String, Object> clean = filter(values, SkuColumns.PACKAGING);
@@ -340,6 +342,7 @@ public class SkuWriteService {
     public List<Map<String, Object>> setDefaultPackaging(String packagingId) {
         depositorScope.apply();
         requireEditor();
+        currentUser.requirePackagingsEnabled();
         String skuId = skuOfPackaging(packagingId);
         jdbc.sql("""
                         UPDATE dbo.sku SET order_unit_id = :packagingId::uuid,
@@ -357,6 +360,7 @@ public class SkuWriteService {
     public List<Map<String, Object>> deletePackaging(String packagingId) {
         depositorScope.apply();
         requireEditor();
+        currentUser.requirePackagingsEnabled();
         String skuId = skuOfPackaging(packagingId);
 
         // Упаковка, выбранная единицей заказа, сначала перестаёт быть ею:
@@ -488,15 +492,8 @@ public class SkuWriteService {
      * возможно, позже).
      */
     private void requireEditor() {
-        String role = jdbc.sql("SELECT dbo.auth_role_by_login(:login::text)")
-                .param("login", DepositorContext.userLogin())
-                .query(String.class)
-                .optional()
-                .orElse("");
-        if (!List.of("depositor", "manager", "staff", "admin").contains(role)) {
-            throw Fail.forbidden("error.access.sku");
-        }
-        currentUser.requireUserId();   // заодно убеждаемся, что учётка активна
+        // право роли (V161; прежде — список ролей в коде)
+        currentUser.requirePermission("dir.sku", "error.access.sku");
     }
 
     /** В аудит товара пишется логин: колонка текстовая и читается человеком. */

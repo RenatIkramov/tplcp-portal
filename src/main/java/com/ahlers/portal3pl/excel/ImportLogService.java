@@ -51,7 +51,7 @@ public class ImportLogService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> log(PortalUser actor, String depositorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.logs");
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("imports", rows("SELECT * FROM dbo.admin_excel_imports(:dep::uuid, 200)",

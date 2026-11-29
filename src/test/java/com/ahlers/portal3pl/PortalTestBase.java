@@ -112,13 +112,13 @@ public abstract class PortalTestBase {
                                 + " 'Проверка'::text, 'Ahlers Logistics'::text, NULL::text,"
                                 + " :hash::text)::text")
                         .param("login", ADMIN)
-                        .param("hash", passwordEncoder.encode(ADMIN_PASSWORD))
+                        .param("hash", hashOf(ADMIN_PASSWORD))
                         .query(String.class)
                         .single();
             }
             jdbc.sql("SELECT dbo.auth_set_password(:id::uuid, :hash::text, false)")
                     .param("id", id)
-                    .param("hash", passwordEncoder.encode(ADMIN_PASSWORD))
+                    .param("hash", hashOf(ADMIN_PASSWORD))
                     .query()
                     .listOfRows();
             jdbc.sql("SELECT dbo.admin_set_depositor_access(:id::uuid,"
@@ -220,8 +220,19 @@ public abstract class PortalTestBase {
      */
     private PersonalSettings personal;
 
-    /** Хэш тестового пароля — один на прогон: шифровать его на каждый тест долго. */
-    private static String testPasswordHash;
+    /**
+     * Хэши тестовых паролей — один на пароль за прогон (ускорение прогона,
+     * 28.11.2026). BCrypt нарочно медленный: прежде хэш считался заново
+     * в каждом {@link #portalAdmin()} и каждом входе через экран — сотни
+     * раз за прогон. Тот же хэш ещё и не гасит сеансы зря: смену хэша
+     * триггер {@code sessions_mark} считает сменой пароля.
+     */
+    private static final java.util.Map<String, String> HASHES = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Хэш тестового пароля — посчитанный один раз за прогон. */
+    protected String hashOf(String password) {
+        return HASHES.computeIfAbsent(password, passwordEncoder::encode);
+    }
 
     @Autowired
     protected com.ahlers.portal3pl.auth.LoginThrottle loginThrottle;
@@ -238,11 +249,8 @@ public abstract class PortalTestBase {
 
     @BeforeEach
     void rememberPersonalSettings() {
-        if (testPasswordHash == null) {
-            testPasswordHash = passwordEncoder.encode(USER_PASSWORD);
-        }
         personal = new PersonalSettings(owner(), List.of(USER, OTHER_USER),
-                testPasswordHash).remember();
+                hashOf(USER_PASSWORD)).remember();
         personal.startClean();
     }
 
@@ -251,6 +259,29 @@ public abstract class PortalTestBase {
         if (personal != null) {
             personal.restore();
         }
+    }
+
+    /**
+     * Снять право у роли на время теста (V161: права — у роли, личных
+     * галочек нет). После теста права роли вернутся как были до него.
+     */
+    protected void revokePermission(String role, String perm) {
+        personal.revoke(role, perm);
+    }
+
+    /** Дать право роли на время теста — вернётся как было после него. */
+    protected void grantPermission(String role, String perm) {
+        personal.grant(role, perm);
+    }
+
+    /** Вернуть право роли клиента проверок в том же тесте. */
+    protected void grantToClient(String perm) {
+        grantPermission("depositor", perm);
+    }
+
+    /** Снять право у роли клиента проверок («Поклажедатель»). */
+    protected void revokeFromClient(String perm) {
+        revokePermission("depositor", perm);
     }
 
     /** Чем вернуть раздел «Перемещения» клиентам тестов, как был до теста. */
@@ -297,34 +328,44 @@ public abstract class PortalTestBase {
         transfersSection.clear();
     }
 
-    private final List<Runnable> kitsSetting = new java.util.ArrayList<>();
+    private final List<Runnable> sectionSettings = new java.util.ArrayList<>();
 
     /**
-     * Комплекты у клиентов проверок — включены (V155). Галочку снимают
-     * и руками: тогда проверки комплектов упирались бы в скрытые экраны
-     * и отказ 403. Включается до теста, только если снята, и после
-     * возвращается, как была.
+     * Комплекты (V155) и упаковки (V157) у клиентов проверок — включены.
+     * Галочки снимают руками (а упаковки по умолчанию выключены): тогда
+     * проверки упирались бы в скрытые экраны и отказ 403. Включается
+     * до теста, только если снято, и после возвращается, как было.
+     * Проверки выключенного состояния снимают галочку сами.
      */
     @BeforeEach
-    void enableKits() {
-        kitsSetting.clear();
+    void enableKitsAndPackagings() {
+        sectionSettings.clear();
         for (String[] who : new String[][]{{USER, DEPOSITOR}, {OTHER_USER, OTHER_DEPOSITOR}}) {
             String id = depositorId(who[0], who[1]);
-            boolean on = owner().jdbc.sql("SELECT kits_enabled FROM dbo.depositor_settings_of(:id::uuid)")
-                    .param("id", id).query(Boolean.class).single();
-            if (on) {
-                continue;
+            Map<String, Object> was = owner().jdbc.sql(
+                            "SELECT kits_enabled, packagings_enabled FROM dbo.depositor_settings_of(:id::uuid)")
+                    .param("id", id).query().listOfRows().getFirst();
+            for (String[] flag : new String[][]{{"kits_enabled", "admin_save_depositor_kits"},
+                    {"packagings_enabled", "admin_save_depositor_packagings"}}) {
+                if (Boolean.TRUE.equals(was.get(flag[0]))) {
+                    continue;
+                }
+                setSection(flag[1], id, true);
+                sectionSettings.add(() -> setSection(flag[1], id, false));
             }
-            owner().jdbc.sql("SELECT dbo.admin_save_depositor_kits(:id::uuid, true)").param("id", id).query(rs -> { });
-            kitsSetting.add(() -> owner().jdbc.sql("SELECT dbo.admin_save_depositor_kits(:id::uuid, false)")
-                    .param("id", id).query(rs -> { }));
         }
     }
 
+    private void setSection(String function, String depositorId, boolean on) {
+        // имя функции — из списка выше, не снаружи
+        owner().jdbc.sql("SELECT dbo." + function + "(:id::uuid, :on)")
+                .param("id", depositorId).param("on", on).query(rs -> { });
+    }
+
     @AfterEach
-    void restoreKits() {
-        kitsSetting.forEach(Runnable::run);
-        kitsSetting.clear();
+    void restoreKitsAndPackagings() {
+        sectionSettings.forEach(Runnable::run);
+        sectionSettings.clear();
     }
 
     private void saveDepositorSettings(String depositorId, boolean hideTransfers,

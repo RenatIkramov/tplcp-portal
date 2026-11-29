@@ -239,8 +239,8 @@
   const admin = {users: [], roles: [], depositors: [], warehouses: [], error: null};
 
   async function loadUsers(){
-    // Справочник пользователей видит только администратор.
-    if (!PORTAL.isAdmin()){
+    // Справочник пользователей — право «Пользователи» (V161).
+    if (!PORTAL.can('admin.users')){
       admin.users = [];
       admin.error = null;
       drawList();
@@ -329,10 +329,17 @@
   const rowStyle = 'display:flex;align-items:center;gap:8px;font-size:13.5px;'
     + 'padding:8px 0;border-bottom:1px solid var(--line);';
 
+  /**
+   * Вид роли по коду (V161): правила доступа — по виду, а не по коду,
+   * роли администратор заводит свои.
+   * @param {string} roleCode
+   */
+  const kindOf = roleCode => (admin.roles.find(r => r.code === roleCode) || {roleKind: 'office'}).roleKind;
+
   /** @param {{role: string, allDepositors: boolean, depositorIds: string[]}} a */
   function depositorBlock(a){
     const chosen = new Set(a.depositorIds || []);
-    const one = a.role === 'depositor';
+    const one = kindOf(a.role) === 'depositor';
     const all = !one && a.allDepositors;
     const list = admin.depositors.length
       ? admin.depositors.map(d => '<label style="' + rowStyle + '">'
@@ -384,17 +391,18 @@
    * Доступ по умолчанию для роли — им карточка перезаполняется при выборе
    * роли (решение заказчика, 11.11.2026). Только экран: сохранённое
    * сервер не подгоняет, человек может поправить образец перед сохранением.
-   *   поклажедатель — все склады, поклажедатель не выбран (выбрать одного);
-   *   менеджер, администратор — все склады и все поклажедатели;
-   *   сотрудник склада — все поклажедатели, склад не выбран.
+   * По виду роли (V161):
+   *   «Поклажедатель» — все склады, поклажедатель не выбран (выбрать одного);
+   *   «Офис 3PL» — все склады и все поклажедатели;
+   *   «Склад» — все поклажедатели, склад не выбран.
    */
   function accessForRole(/** @type {string} */ role){
-    const staff = role === 'staff';
+    const kind = kindOf(role);
     return {
       role: role,
-      allDepositors: role !== 'depositor',
+      allDepositors: kind !== 'depositor',
       depositorIds: /** @type {string[]} */ ([]),
-      allWarehouses: !staff,
+      allWarehouses: kind !== 'warehouse',
       warehouseIds: /** @type {string[]} */ ([])
     };
   }
@@ -405,8 +413,8 @@
     if (!host) return;
     // У поклажедателя — одна организация: из нескольких отмеченных
     // оставляем первую, чтобы выбор одного варианта не показал пусто.
-    if (a.role === 'depositor' && a.depositorIds.length > 1) a.depositorIds = a.depositorIds.slice(0, 1);
-    host.innerHTML = depositorBlock(a) + warehouseBlock(a);
+    if (kindOf(a.role) === 'depositor' && a.depositorIds.length > 1) a.depositorIds = a.depositorIds.slice(0, 1);
+    host.innerHTML = depositorBlock(a) + warehouseBlock(a) + rightsBlock(a.role);
     const all = (/** @type {string} */ flag, /** @type {string} */ boxes) => {
       const f = /** @type {HTMLInputElement | null} */ (byId(flag));
       if (!f) return;
@@ -417,9 +425,28 @@
     all('auAllWarehouses', '#auWarehouses input[data-warehouse-id]');
   }
 
+  /**
+   * Что человек может — права его роли, только для чтения (V161). Личных
+   * галочек («может создавать …», Excel, транспорт, видимость разделов)
+   * больше нет: человек может ровно то, что даёт роль; права правятся
+   * на вкладке «Роли».
+   * @param {string} roleCode
+   */
+  function rightsBlock(roleCode){
+    const role = admin.roles.find(r => r.code === roleCode);
+    const perms = role ? role.permissions || [] : [];
+    return '<div class="section-title">' + esc(T('admin.title.role_rights')) + '</div>'
+      + '<div class="table-card" style="padding:18px 20px;" id="auRights">'
+      + '<div class="hint" style="margin:-4px 0 10px;">' + esc(T('admin.hint.role_rights')) + '</div>'
+      + (perms.length
+          ? perms.map(p => '<div style="' + rowStyle + '">' + esc(T('perm.' + p)) + '</div>').join('')
+          : '<div style="color:var(--muted);font-size:13.5px;">' + esc(T('admin.text.no_role_rights')) + '</div>')
+      + '</div>';
+  }
+
   /** Колонка «Организация / зона» списка пользователей — на языке человека. */
   function scopeOf(/** @type {AdminUser} */ u){
-    if (u.roleCode === 'depositor') return u.depositorNames || u.organization || '—';
+    if (u.roleKind === 'depositor') return u.depositorNames || u.organization || '—';
     const deps = u.allDepositors ? T('admin.text.all_depositors')
       : (u.depositorNames || T('admin.text.no_depositors_assigned'));
     const whs = u.allWarehouses ? T('admin.text.all_warehouses')
@@ -432,6 +459,9 @@
    * создание: при создании `userId` не передан, доступен ввод логина
    * и пароля, а блоки «последний вход» и «пароль» выглядят иначе.
    */
+  /** Перечитать пользователей и роли — после правки ролей (roles.js, V161). */
+  window.portalReloadAdminUsers = () => loadUsers();
+
   window.portalOpenAdminUser = async function(userId){
     const u = userId ? admin.users.find(x => x.userId === userId) : null;
     if (userId && !u) return;
@@ -510,21 +540,6 @@
       + '  <div id="adminPasswordMsg" style="display:none;margin-top:12px;font-size:13px;"></div>'
       + '</div>'
 
-      + (isNew ? '' : ''
-      + '<div class="section-title">' + T('admin.text.menu_visibility') + '</div>'
-      + '<div class="table-card" style="padding:18px 20px;">'
-      + checkbox('menuVisServicesTab', T('admin.text.show_the_services_tab_in_documents'), !u.hideServicesTab)
-      + checkbox('menuVisBilling', T('admin.text.show_the_billing_section'), !u.hideBillingTab)
-      // «Показывать раздел «Перемещения»» переехало к поклажедателю (V35):
-      // это свойство клиента, а не человека, и живёт в карточке доступов.
-      + checkbox('menuVisCreateReceipts', T('admin.text.allow_creating_receipts'), u.canCreateReceipts)
-      + checkbox('menuVisCreateOrders', T('admin.text.allow_creating_shipment_orders'), u.canCreateOrders)
-      + checkbox('menuVisCreateTransfers', T('admin.text.allow_creating_transfers'), u.canCreateTransfers)
-      + checkbox('menuVisUploadSku', T('admin.text.allow_importing_products_from_exce'), u.canUploadSkuExcel)
-      + checkbox('menuVisUploadPackaging', T('admin.text.allow_importing_packaging_from_exc'), u.canUploadPackagingExcel)
-      + checkbox('menuVisEditTransport', T('admin.text.allow_editing_transport_details'), u.canEditTransport)
-      + '</div>')
-
       + '<div class="actions" style="margin-top:18px;display:flex;gap:8px;">'
       + '  <button class="btn primary" id="adminSaveUser" type="button">'
       + (isNew ? T('admin.text.create_user') : T('portal.text.save')) + '</button>'
@@ -556,7 +571,7 @@
     PORTAL.setBack('adminUserEditBack', 'admin.button.back_to_users',
         () => { showTab('admin'); showAdminSub('users'); });
     showView('admin-user-edit');
-    if (!isNew && PORTAL.isAdmin()) await addCopyBlock(u.userId);
+    if (!isNew && PORTAL.can('admin.users')) await addCopyBlock(u.userId);
     if (!isNew) addHistoryBlock(el, u.userId);
   };
 
@@ -699,8 +714,8 @@
       const response = await api('POST', '/api/admin/users', form);
       await loadUsers();
       if (typeof notify === 'function') notify(T('admin.message.user_created', {name: form.fullName}));
-      // открываем уже созданного — там же задаётся видимость разделов,
-      // и пароль показываем в его карточке: записать его можно только сейчас
+      // открываем уже созданного: пароль показываем в его карточке —
+      // записать его можно только сейчас
       if (response.userId) await window.portalOpenAdminUser(response.userId);
       showMessage(T('admin.message.password_issued', {password: response.password}), true);
     } catch (e){
@@ -724,18 +739,10 @@
     const label = button.textContent;
     button.textContent = T('admin.text.saving');
     try {
-      // сначала анкета, роль и доступы, затем видимость разделов
+      // сначала анкета, роль и доступы, затем блокировка
       await api('PUT', '/api/admin/users/' + encodeURIComponent(u.userId) + '/profile', card());
       admin.users = await api('PUT', '/api/admin/users/' + encodeURIComponent(u.userId), {
-        isActive: isOn('userIsActive'),
-        hideServicesTab: !isOn('menuVisServicesTab'),
-        hideBillingTab: !isOn('menuVisBilling'),
-        canCreateReceipts: isOn('menuVisCreateReceipts'),
-        canCreateOrders: isOn('menuVisCreateOrders'),
-        canCreateTransfers: isOn('menuVisCreateTransfers'),
-        canUploadSkuExcel: isOn('menuVisUploadSku'),
-        canUploadPackagingExcel: isOn('menuVisUploadPackaging'),
-        canEditTransport: isOn('menuVisEditTransport')
+        isActive: isOn('userIsActive')
       });
       drawList();
       if (typeof notify === 'function') notify(T('admin.message.user_saved', {name: u.fullName}));

@@ -32,28 +32,42 @@ public class CurrentUser {
                 .orElseThrow(() -> Fail.forbidden("error.user.not_found_or_blocked"));
     }
 
-    /** Разрешено ли пользователю править транспортный раздел (решение Р5). */
-    public boolean mayEditTransport() {
+    /**
+     * Права вошедшего — по его роли, из базы на каждом запросе (V161):
+     * роль и её права могли поменять после входа, и старый сеанс этого
+     * не переживает. Не вошёл или заблокирован — прав нет.
+     */
+    public java.util.Set<String> permissions() {
+        String login = DepositorContext.userLogin();
+        if (login == null || login.isBlank()) {
+            return java.util.Set.of();
+        }
+        String[] perms = jdbc.sql("SELECT dbo.user_permissions(:login::text)")
+                .param("login", login)
+                .query((rs, n) -> (String[]) rs.getArray(1).getArray())
+                .single();
+        return java.util.Set.of(perms);
+    }
+
+    /** Есть ли у вошедшего право (V161). */
+    public boolean has(String permission) {
         String login = DepositorContext.userLogin();
         if (login == null || login.isBlank()) {
             return false;
         }
-        // orElse(false) уже исключает null, поэтому обёртка Boolean.TRUE.equals
-        // не нужна: распаковка значения здесь безопасна
-        return jdbc.sql("""
-                        SELECT COALESCE(s.can_edit_transport, true)
-                        FROM dbo.app_user u
-                        LEFT JOIN dbo.user_settings s ON s.user_id = u.user_id
-                        WHERE u.login = :login AND u.is_active
-                        """)
-                .param("login", login)
-                .query(Boolean.class)
-                .optional()
-                .orElse(false);
+        return Boolean.TRUE.equals(jdbc.sql("SELECT dbo.user_has_permission(:login::text, :perm::text)")
+                .param("login", login).param("perm", permission)
+                .query(Boolean.class).single());
+    }
+
+    /** Разрешено ли пользователю править транспортный раздел (решение Р5; право doc.transport, V161). */
+    public boolean mayEditTransport() {
+        return has("doc.transport");
     }
 
     /**
-     * Разрешена ли этому пользователю загрузка справочника из Excel (§6.3).
+     * Разрешена ли этому пользователю загрузка справочника из Excel (§6.3;
+     * права excel.sku / excel.packaging, V161).
      *
      * <p>Проверяется на сервере, а не скрытием кнопки: §6.3 требует именно
      * этого. Шаблон тоже за этой проверкой — кому загружать нельзя, тому
@@ -62,52 +76,18 @@ public class CurrentUser {
      * @param kind {@code sku} или {@code packaging}
      */
     public void requireExcelUpload(String kind) {
-        String column = switch (kind) {
-            case "sku" -> "can_upload_sku_excel";
-            case "packaging" -> "can_upload_packaging_excel";
+        String permission = switch (kind) {
+            case "sku" -> "excel.sku";
+            case "packaging" -> "excel.packaging";
             default -> throw new IllegalArgumentException("Неизвестный справочник: " + kind);
         };
-        String login = DepositorContext.userLogin();
-        if (login == null || login.isBlank()) {
-            throw Fail.unauthorized("error.auth.sign_in_required");
-        }
-        boolean allowed = jdbc.sql("""
-                        SELECT COALESCE(s.%s, true)
-                        FROM dbo.app_user u
-                        LEFT JOIN dbo.user_settings s ON s.user_id = u.user_id
-                        WHERE u.login = :login AND u.is_active
-                        """.formatted(column))
-                .param("login", login)
-                .query(Boolean.class)
-                .optional()
-                .orElse(false);
-        if (!allowed) {
-            throw Fail.forbidden("error.excel.upload_disabled");
-        }
+        requirePermission(permission, "error.excel.upload_disabled");
     }
 
     /**
-     * Разрешено ли пользователю создавать заказы (§6.3, «может создавать
-     * заказы»). Нужна загрузке заказа из Excel: она создаёт черновик,
-     * и кнопка, скрытая на экране, не должна оставаться открытой адресом.
-     */
-    public void requireMayCreateOrders() {
-        requireSetting("can_create_orders", "error.order.create_disabled");
-    }
-
-    /** То же для поступлений — загрузке поступления из Excel (V100). */
-    public void requireMayCreateReceipts() {
-        requireSetting("can_create_receipts", "error.receipt.create_disabled");
-    }
-
-    /** То же для перемещений — загрузке перемещения из Excel (V101). */
-    public void requireMayCreateTransfers() {
-        requireSetting("can_create_transfers", "error.transfer.create_disabled");
-    }
-
-    /**
-     * Вправе ли пользователь создать документ этого вида: и черновик
-     * кнопкой «Создать», и загрузку из Excel проверяет одно место.
+     * Вправе ли пользователь создать и править документ этого вида (права
+     * doc.receipts / doc.orders / doc.transfers, V161): и черновик кнопкой
+     * «Создать», и загрузку из Excel проверяет одно место.
      *
      * <p>НАЙДЕНО АУДИТОМ (11.11.2026, S3). Прежде галочки «может
      * создавать…» проверяла только загрузка из Excel, а черновик через
@@ -116,28 +96,15 @@ public class CurrentUser {
      */
     public void requireMayCreate(com.ahlers.portal3pl.documents.DocumentType type) {
         switch (type) {
-            case ORDERS -> requireMayCreateOrders();
-            case RECEIPTS -> requireMayCreateReceipts();
-            case TRANSFERS -> requireMayCreateTransfers();
+            case ORDERS -> requirePermission("doc.orders", "error.order.create_disabled");
+            case RECEIPTS -> requirePermission("doc.receipts", "error.receipt.create_disabled");
+            case TRANSFERS -> requirePermission("doc.transfers", "error.transfer.create_disabled");
         }
     }
 
-    /** Скрыт ли пользователю раздел «Биллинг» (§6.3) — счета и тарифы. */
+    /** Скрыт ли пользователю раздел «Биллинг» (§6.3; право view.billing, V161) — счета и тарифы. */
     public boolean billingHidden() {
-        String login = DepositorContext.userLogin();
-        if (login == null || login.isBlank()) {
-            return false;
-        }
-        return jdbc.sql("""
-                        SELECT COALESCE(s.hide_billing_tab, false)
-                        FROM dbo.app_user u
-                        LEFT JOIN dbo.user_settings s ON s.user_id = u.user_id
-                        WHERE u.login = :login
-                        """)
-                .param("login", login)
-                .query(Boolean.class)
-                .optional()
-                .orElse(false);
+        return !has("view.billing");
     }
 
     /** Скрыт ли у текущего поклажедателя раздел «Перемещения» (V35). */
@@ -146,25 +113,23 @@ public class CurrentUser {
     }
 
     /**
-     * Право из {@code user_settings}; нет строки настроек — право есть.
-     * Имя колонки — из кода выше, не снаружи.
+     * Право роли (V161). Учётной записи нет или она заблокирована — свой
+     * отказ {@code error.user.not_found_or_blocked}, а не текст снятого
+     * права: на разборе падений тестов иначе искали снятое право, которого
+     * не было. Человек через экран сюда заблокированным не попадает — его
+     * сеанс гасит проверка на каждом запросе (аудит S4).
      */
-    private void requireSetting(String column, String refusalKey) {
+    public void requirePermission(String permission, String refusalKey) {
         String login = DepositorContext.userLogin();
         if (login == null || login.isBlank()) {
             throw Fail.unauthorized("error.auth.sign_in_required");
         }
-        boolean allowed = jdbc.sql("""
-                        SELECT COALESCE(s.%s, true)
-                        FROM dbo.app_user u
-                        LEFT JOIN dbo.user_settings s ON s.user_id = u.user_id
-                        WHERE u.login = :login AND u.is_active
-                        """.formatted(column))
-                .param("login", login)
-                .query(Boolean.class)
-                .optional()
-                .orElse(false);
-        if (!allowed) {
+        Boolean active = jdbc.sql("SELECT is_active FROM dbo.app_user WHERE login = :login")
+                .param("login", login).query(Boolean.class).optional().orElse(null);
+        if (!Boolean.TRUE.equals(active)) {
+            throw Fail.forbidden("error.user.not_found_or_blocked");
+        }
+        if (!has(permission)) {
             throw Fail.forbidden(refusalKey);
         }
     }
@@ -179,28 +144,37 @@ public class CurrentUser {
         return !Boolean.FALSE.equals(depositorSettings().get("kitsEnabled"));
     }
 
+    /** Используются ли упаковки у текущего поклажедателя (V157); не выбран — нет. */
+    public boolean packagingsEnabled() {
+        return Boolean.TRUE.equals(depositorSettings().get("packagingsEnabled"));
+    }
+
+    /** У клиента выключены упаковки (V157) — их экранов нет, и запись упаковок отказывает. */
+    public void requirePackagingsEnabled() {
+        if (!packagingsEnabled()) {
+            throw Fail.forbidden("error.packaging.disabled");
+        }
+    }
+
     /** То же в строках поступления (V61). */
     public boolean priceInReceipts() {
         return Boolean.TRUE.equals(depositorSettings().get("priceInReceipts"));
     }
 
-    /** Персональные настройки видимости разделов (§6.3) — экран их спрашивает. */
+    /**
+     * Что экрану знать о вошедшем (§6.3): анкета и права роли списком
+     * {@code permissions} (V161). Прежних флажков ({@code hideBillingTab},
+     * {@code canCreateOrders} и соседей) с аудита 28.11 (D1) нет: экраны
+     * читают права роли сами.
+     */
     public java.util.Map<String, Object> settings() {
         String login = DepositorContext.userLogin();
         java.util.Map<String, Object> own = jdbc.sql("""
                         SELECT u.position, u.organization, u.phone,
                                to_char(u.last_login_at, 'DD.MM.YYYY, HH24:MI') AS "lastLogin",
-                               COALESCE(s.hide_billing_tab, false)    AS "hideBillingTab",
-                               COALESCE(s.hide_services_tab, false)   AS "hideServicesTab",
-                               COALESCE(s.can_create_receipts, true)  AS "canCreateReceipts",
-                               COALESCE(s.can_create_orders, true)    AS "canCreateOrders",
-                               COALESCE(s.can_create_transfers, true) AS "canCreateTransfers",
-                               COALESCE(s.can_upload_sku_excel, true) AS "canUploadSkuExcel",
-                               COALESCE(s.can_upload_packaging_excel, true)
-                                                                      AS "canUploadPackagingExcel",
-                               COALESCE(s.can_edit_transport, true)   AS "canEditTransport"
+                               r.role_kind AS "roleKind"
                         FROM dbo.app_user u
-                        LEFT JOIN dbo.user_settings s ON s.user_id = u.user_id
+                        JOIN dbo.enum_user_role r ON r.id = u.role_id
                         WHERE u.login = :login
                         """)
                 .param("login", login)
@@ -212,6 +186,10 @@ public class CurrentUser {
         if (own.isEmpty()) {
             return own;
         }
+        java.util.Set<String> perms = permissions();
+        java.util.Map<String, Object> flags = new java.util.LinkedHashMap<>(own);
+        flags.put("permissions", perms.stream().sorted().toList());
+        own = flags;
 
         // «Показать раздел перемещения» — настройка поклажедателя, а не
         // человека (V35). Экрану она по-прежнему приходит вместе с личными
@@ -240,13 +218,15 @@ public class CurrentUser {
             return java.util.Map.of("hideTransfersTab", false,
                     "priceInReceipts", false,
                     "priceInOrders", false,
-                    "kitsEnabled", true);
+                    "kitsEnabled", true,
+                    "packagingsEnabled", false);
         }
         return jdbc.sql("""
                         SELECT hide_transfers_tab AS "hideTransfersTab",
                                price_in_receipts  AS "priceInReceipts",
                                price_in_orders    AS "priceInOrders",
-                               kits_enabled       AS "kitsEnabled"
+                               kits_enabled       AS "kitsEnabled",
+                               packagings_enabled AS "packagingsEnabled"
                         FROM dbo.depositor_settings_of(:dep::uuid)
                         """)
                 .param("dep", depositorId)
@@ -257,6 +237,7 @@ public class CurrentUser {
                 .orElse(java.util.Map.of("hideTransfersTab", false,
                         "priceInReceipts", false,
                         "priceInOrders", false,
-                        "kitsEnabled", true));
+                        "kitsEnabled", true,
+                        "packagingsEnabled", false));
     }
 }

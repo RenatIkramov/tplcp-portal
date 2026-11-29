@@ -116,7 +116,7 @@ public class LocaleService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> matrix(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.texts");
         Map<String, Map<String, Object>> byKey = new LinkedHashMap<>();
         for (Map<String, Object> row : jdbc.sql("SELECT * FROM dbo.ui_text_matrix()")
                 .query()
@@ -143,7 +143,7 @@ public class LocaleService {
     @Transactional
     public List<Map<String, Object>> save(PortalUser actor, String textKey, String localeCode,
                                           String value) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.texts");
         requireKnownLocale(localeCode);
         if (textKey == null || textKey.isBlank()) {
             throw Fail.badRequest("error.text.key_required");
@@ -208,7 +208,7 @@ public class LocaleService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> allLocales(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.v_locales_all ORDER BY sort_order NULLS LAST, name")
                 .query()
@@ -225,7 +225,7 @@ public class LocaleService {
      */
     @Transactional
     public List<Map<String, Object>> setLocaleShown(PortalUser actor, String code, boolean shown) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         requireKnownLocale(code);
         if (!shown && isDefault(code)) {
             throw Fail.conflict("error.locale.default_cannot_hide");
@@ -247,7 +247,7 @@ public class LocaleService {
      */
     @Transactional
     public List<Map<String, Object>> setDefaultLocale(PortalUser actor, String code) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         requireKnownLocale(code);
         jdbc.sql("UPDATE dbo.dictionary_locale SET is_default = NULL WHERE is_default").update();
         jdbc.sql("""

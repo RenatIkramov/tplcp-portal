@@ -158,8 +158,7 @@ class OrderExcelTest extends PortalTestBase {
 
     @Test
     void transportTableOnlyWithTheRight() throws IOException {
-        inContext("UPDATE dbo.user_settings SET can_edit_transport = false"
-                + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
+        revokeFromClient("doc.transport");
         PortalUser user = user();
         try (XSSFWorkbook wb = open(templates.build(user, DocumentType.ORDERS).content())) {
             assertNull(table(wb, "transport"));
@@ -168,8 +167,7 @@ class OrderExcelTest extends PortalTestBase {
 
     @Test
     void withoutRightToCreateOrdersNoTemplateAndNoImport() {
-        inContext("UPDATE dbo.user_settings SET can_create_orders = false"
-                + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
+        revokeFromClient("doc.orders");
         PortalUser user = user();
         expectRejection(403, () -> templates.build(user, DocumentType.ORDERS));
         expectRejection(403, () -> imports.importFile(user, DocumentType.ORDERS, "Заказ.xlsx", new byte[]{1}));
@@ -387,8 +385,7 @@ class OrderExcelTest extends PortalTestBase {
             set(wb, "transport", "carNumber", "123 QA 02");
             goods(wb, List.of(List.of("RK-ROG-01", "1", "", "")));
         });
-        inContext("UPDATE dbo.user_settings SET can_edit_transport = false"
-                + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
+        revokeFromClient("doc.transport");
         PortalUser again = user();
         Map<String, Object> answer = imports.importFile(again, DocumentType.ORDERS, "Заказ.xlsx", file);
         assertEquals(Boolean.FALSE, answer.get("ok"));

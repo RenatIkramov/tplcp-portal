@@ -49,7 +49,8 @@
     ]);
     refs.kits = {};
     (kits || []).forEach((/** @type {any} */ k) => { refs.kits[k.kitSkuId] = k.components || []; });
-    me.canEditTransport = meResponse.canEditTransport === true;
+    // право роли doc.transport (V161); прежнего флажка canEditTransport сервер не присылает (аудит 28.11, D1)
+    me.canEditTransport = (meResponse.permissions || []).includes('doc.transport');
     // Нужны ли клиенту цена и сумма в окне строки (V61). Решает не роль
     // человека, а настройка поклажедателя: это свойство его документов.
     me.priceInReceipts = meResponse.priceInReceipts === true;

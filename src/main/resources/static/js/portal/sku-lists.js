@@ -13,8 +13,8 @@
   if (!PORTAL) return;
 
   /** Кто ведёт справочник: и сотрудник склада тоже (решение заказчика 11.11.2026). */
-  const EDITOR_ROLES = ['depositor', 'manager', 'staff', 'admin'];
-  const mayEdit = () => EDITOR_ROLES.includes(PORTAL.session ? PORTAL.session.roleCode : '');
+  /** Кто ведёт справочник — право роли (V161). */
+  const mayEdit = () => PORTAL.can('dir.sku');
 
   // общие помощники — core.js (аудит A4)
 

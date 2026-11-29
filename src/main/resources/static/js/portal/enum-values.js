@@ -59,7 +59,8 @@
   const state = {enums: [], locales: [], rows: [], current: null, form: null, loaded: false};
   PORTAL.enumValues = state;
 
-  const isAdmin = () => PORTAL.isAdmin();
+  /** «Перечисления» — своё право роли (V161). */
+  const isAdmin = () => PORTAL.can('admin.enums');
 
   /** @type {EnumTranslation} */
   const NO_TRANSLATION = {name: null, symbol: null};

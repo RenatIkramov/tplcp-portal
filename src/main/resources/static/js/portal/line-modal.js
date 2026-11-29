@@ -126,7 +126,8 @@
       + ' (' + (Number(pk.coefficient) || 1) + (unit || '') + ')';
 
   function setupPackaging(type, product, packagingCode, packageCount){
-    const options = product ? packagingsOf(product.code) : [];
+    // без упаковок у клиента (V157) — количество только в базовой единице
+    const options = product && PORTAL.packagingsEnabled() ? packagingsOf(product.code) : [];
     const qty = el(MODAL[type].qtyId);
     if (!options.length){
       part(type, 'PackagingWrap').style.display = 'none';

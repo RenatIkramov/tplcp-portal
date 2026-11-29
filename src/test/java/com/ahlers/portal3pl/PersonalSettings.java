@@ -19,8 +19,10 @@ import java.util.Map;
  * ({@link #startClean()}), а после теста возвращает ровно как было.
  * <p>
  * Что запоминается: строка учётки (пароль, блокировка, язык, имя
- * и реквизиты, роль, активность), права из {@code user_settings}, выбор
- * колонок и фильтров, доступы к поклажедателям и складам.
+ * и реквизиты, роль, активность), выбор колонок и фильтров, доступы
+ * к поклажедателям и складам, права ролей этих учёток и роли
+ * администратора (V161: личных галочек больше нет — права у роли,
+ * и заказчик мог снять право у роли «Поклажедатель» руками).
  * <p>
  * Всё это — владельцем схемы ({@link OwnerDb}): портал в {@code app_user}
  * и доступы напрямую больше не пишет (V133). Заодно подготовка не попадает
@@ -29,7 +31,7 @@ import java.util.Map;
  * логин клиента, и подготовка была четырьмя пятыми всего журнала.
  * Что приводится к известному состоянию: пароль — тестовый
  * ({@code USER_PASSWORD}), учётка активна и не заблокирована, смена пароля
- * не требуется; права — все включены, разделы не скрыты; язык — портальный;
+ * не требуется; права стандартной роли — как их ставит V161; язык — портальный;
  * колонки и фильтры — как у портала; склады — все (V110: склады выдаются
  * человеку, и закрытый руками склад прятал бы данные, на которые
  * рассчитывают проверки). Без известного пароля тесты не войдут:
@@ -44,9 +46,6 @@ final class PersonalSettings {
 
     /** Таблицы со строками пользователя: имя → колонки кроме user_id. */
     private static final Map<String, List<String>> ROW_TABLES = Map.of(
-            "user_settings", List.of("hide_billing_tab", "hide_services_tab",
-                    "can_create_receipts", "can_create_orders", "can_create_transfers",
-                    "can_upload_sku_excel", "can_upload_packaging_excel", "can_edit_transport"),
             "user_table_column", List.of("table_key", "column_id", "sort_order"),
             "user_table_filter", List.of("table_key", "column_id", "sort_order"),
             "user_depositor_access", List.of("depositor_id"),
@@ -59,6 +58,48 @@ final class PersonalSettings {
     private final List<Saved> saved = new ArrayList<>();
 
     private record Saved(Object userId, Map<String, Object> user, Map<String, List<Map<String, Object>>> rows) {
+    }
+
+    /** Права ролей учёток и администратора: код роли → права. */
+    private final Map<String, java.util.Set<String>> rolePerms = new java.util.LinkedHashMap<>();
+
+    private static final List<String> BASE = List.of("doc.receipts", "doc.orders", "doc.transfers",
+            "doc.transport", "dir.sku", "dir.partners", "excel.sku", "excel.packaging",
+            "view.billing", "view.services");
+
+    /** Права стандартных ролей — как их ставят V161–V165; null — все права своего вида. */
+    static java.util.Set<String> standard(String roleCode) {
+        return switch (roleCode) {
+            case "admin" -> null;
+            case "depositor" -> java.util.Set.copyOf(BASE);
+            case "manager" -> {
+                java.util.Set<String> s = new java.util.HashSet<>(BASE);
+                s.add("users.clients");
+                s.add("users.create");
+                yield s;
+            }
+            case "sales_head" -> {
+                java.util.Set<String> s = new java.util.HashSet<>(BASE);
+                s.add("users.clients");
+                s.add("users.create");
+                s.add("users.managers");
+                yield s;
+            }
+            case "staff" -> {
+                java.util.Set<String> s = new java.util.HashSet<>(BASE);
+                s.add("dir.kits");
+                s.add("users.warehouse");
+                s.add("users.create");
+                yield s;
+            }
+            case "depositor_admin" -> {
+                java.util.Set<String> s = new java.util.HashSet<>(BASE);
+                s.add("users.company");
+                yield s;
+            }
+            case "storekeeper" -> java.util.Set.of("view.billing", "view.services");
+            default -> throw new IllegalArgumentException(roleCode);
+        };
     }
 
     /** @param passwordHash хэш тестового пароля — с ним учётки начинают тест */
@@ -88,28 +129,29 @@ final class PersonalSettings {
                                 .param("id", userId).query().listOfRows()));
                 saved.add(new Saved(userId, user, rows));
             }
+            List<String> roles = new ArrayList<>(jdbc.sql("""
+                            SELECT DISTINCT r.code FROM dbo.app_user u
+                              JOIN dbo.enum_user_role r ON r.id = u.role_id
+                             WHERE u.login IN (:logins) AND r.is_system
+                            """).param("logins", logins).query(String.class).list());
+            if (!roles.contains("admin")) {
+                roles.add("admin");
+            }
+            for (String role : roles) {
+                rolePerms.put(role, perms(role));
+            }
         });
         return this;
     }
 
-    /** Тестовый пароль, права включены, разделы не скрыты, язык, колонки и фильтры портальные. */
+    /** Тестовый пароль, стандартные права ролей, язык, колонки и фильтры портальные. */
     void startClean() {
         tx.executeWithoutResult(status -> {
+            for (String role : rolePerms.keySet()) {
+                java.util.Set<String> want = standard(role);
+                setPerms(jdbc, role, want == null ? allPerms() : want);
+            }
             for (Saved s : saved) {
-                jdbc.sql("""
-                                INSERT INTO dbo.user_settings (user_id, hide_billing_tab,
-                                    hide_services_tab, can_create_receipts, can_create_orders,
-                                    can_create_transfers, can_upload_sku_excel,
-                                    can_upload_packaging_excel, can_edit_transport)
-                                VALUES (:id, false, false, true, true, true, true, true, true)
-                                ON CONFLICT (user_id) DO UPDATE SET
-                                    hide_billing_tab = false, hide_services_tab = false,
-                                    can_create_receipts = true, can_create_orders = true,
-                                    can_create_transfers = true, can_upload_sku_excel = true,
-                                    can_upload_packaging_excel = true,
-                                    can_edit_transport = true
-                                """)
-                        .param("id", s.userId()).update();
                 jdbc.sql("""
                                 UPDATE dbo.app_user
                                    SET password_hash = :hash, must_change_password = false,
@@ -131,6 +173,7 @@ final class PersonalSettings {
     /** Вернуть ровно как было. */
     void restore() {
         tx.executeWithoutResult(status -> {
+            rolePerms.forEach((role, perms) -> setPerms(jdbc, role, perms));
             for (Saved s : saved) {
                 StringBuilder set = new StringBuilder();
                 for (String column : APP_USER_COLUMNS.split(",\\s*")) {
@@ -159,5 +202,71 @@ final class PersonalSettings {
                 });
             }
         });
+    }
+
+    /**
+     * Снять право у роли на время теста. Роль запоминается, если ещё
+     * не запомнена, — {@link #restore()} вернёт её права как были до теста.
+     */
+    void revoke(String role, String perm) {
+        tx.executeWithoutResult(status -> {
+            rolePerms.computeIfAbsent(role, this::perms);
+            jdbc.sql("""
+                            DELETE FROM dbo.role_permission
+                             WHERE role_id = (SELECT id FROM dbo.enum_user_role WHERE code = :role)
+                               AND perm_code = :perm
+                            """).param("role", role).param("perm", perm).update();
+        });
+    }
+
+    /** Вернуть право роли в том же тесте (после {@link #revoke}). */
+    void grant(String role, String perm) {
+        tx.executeWithoutResult(status -> {
+            rolePerms.computeIfAbsent(role, this::perms);
+            jdbc.sql("""
+                            INSERT INTO dbo.role_permission (role_id, perm_code)
+                            SELECT id, :perm FROM dbo.enum_user_role WHERE code = :role
+                            ON CONFLICT DO NOTHING
+                            """).param("role", role).param("perm", perm).update();
+        });
+    }
+
+    private java.util.Set<String> perms(String role) {
+        return new java.util.HashSet<>(jdbc.sql("""
+                        SELECT p.perm_code FROM dbo.role_permission p
+                          JOIN dbo.enum_user_role r ON r.id = p.role_id WHERE r.code = :role
+                        """).param("role", role).query(String.class).list());
+    }
+
+    /** Права администратора: все, подходящие его виду «Администрирование» (V165). */
+    private java.util.Set<String> allPerms() {
+        return new java.util.HashSet<>(jdbc.sql(
+                "SELECT perm_code FROM dbo.permission WHERE role_kind IS NULL OR role_kind = 'admin'")
+                .query(String.class).list());
+    }
+
+    /**
+     * Права роли — ровно такие. Пишется, только если отличаются: иначе
+     * каждый тест переписывал бы таблицу. Владельцем схемы — в журнал
+     * не попадает (у соединения нет {@code app.actor}).
+     */
+    static void setPerms(JdbcClient jdbc, String role, java.util.Set<String> want) {
+        java.util.Set<String> now = new java.util.HashSet<>(jdbc.sql("""
+                        SELECT p.perm_code FROM dbo.role_permission p
+                          JOIN dbo.enum_user_role r ON r.id = p.role_id WHERE r.code = :role
+                        """).param("role", role).query(String.class).list());
+        if (now.equals(want)) {
+            return;
+        }
+        jdbc.sql("""
+                        DELETE FROM dbo.role_permission
+                         WHERE role_id = (SELECT id FROM dbo.enum_user_role WHERE code = :role)
+                        """).param("role", role).update();
+        for (String perm : want) {
+            jdbc.sql("""
+                            INSERT INTO dbo.role_permission (role_id, perm_code)
+                            SELECT id, :perm FROM dbo.enum_user_role WHERE code = :role
+                            """).param("role", role).param("perm", perm).update();
+        }
     }
 }

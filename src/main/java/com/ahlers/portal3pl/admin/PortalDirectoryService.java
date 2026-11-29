@@ -63,7 +63,7 @@ public class PortalDirectoryService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> warehouses(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.v_warehouses_all ORDER BY code")
                 .query()
@@ -72,7 +72,7 @@ public class PortalDirectoryService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> warehouse(PortalUser actor, String warehouseId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return warehouseRow(warehouseId);
     }
 
@@ -83,7 +83,7 @@ public class PortalDirectoryService {
      */
     @Transactional
     public Map<String, Object> createWarehouse(PortalUser actor, Map<String, Object> values) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         Map<String, Object> clean = filter(values, WAREHOUSE_COLUMNS);
         String id = text(values.get("warehouse_id"));
         if (id == null) {
@@ -117,7 +117,7 @@ public class PortalDirectoryService {
     @Transactional
     public Map<String, Object> updateWarehouse(PortalUser actor, String warehouseId,
                                                Map<String, Object> values) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         warehouseRow(warehouseId);        // есть ли такой — иначе 404
 
         Map<String, Object> clean = filter(values, WAREHOUSE_COLUMNS);
@@ -150,7 +150,7 @@ public class PortalDirectoryService {
 
     @Transactional
     public Map<String, Object> setWarehouseActive(PortalUser actor, String warehouseId, boolean active) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         warehouseRow(warehouseId);
         jdbc.sql("UPDATE dbo.warehouse SET is_active = :active WHERE warehouse_id = :id::varchar")
                 .param("active", active)
@@ -161,7 +161,7 @@ public class PortalDirectoryService {
 
     @Transactional
     public void deleteWarehouse(PortalUser actor, String warehouseId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         warehouseRow(warehouseId);
 
         Map<String, Object> usage = usage("warehouse_usage", warehouseId, "varchar");
@@ -182,7 +182,7 @@ public class PortalDirectoryService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> depositors(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_depositor_list()")
                 .query()
                 .listOfRows());
@@ -190,7 +190,7 @@ public class PortalDirectoryService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> depositor(PortalUser actor, String depositorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return depositorRow(depositorId);
     }
 
@@ -202,7 +202,7 @@ public class PortalDirectoryService {
 
     @Transactional
     public Map<String, Object> saveDepositor(PortalUser actor, String depositorId, Depositor d) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         if (isBlank(d.code()) || isBlank(d.orgName())) {
             throw Fail.badRequest("error.depositor.code_and_name_required");
         }
@@ -235,7 +235,7 @@ public class PortalDirectoryService {
 
     @Transactional
     public Map<String, Object> setDepositorActive(PortalUser actor, String depositorId, boolean active) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         depositorRow(depositorId);
         jdbc.sql("SELECT dbo.admin_set_depositor_active(:id::uuid, :active)")
                 .param("id", depositorId)
@@ -247,7 +247,7 @@ public class PortalDirectoryService {
 
     @Transactional
     public void deleteDepositor(PortalUser actor, String depositorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         depositorRow(depositorId);
 
         Map<String, Object> usage = usage("depositor_usage", depositorId, "uuid");
@@ -291,7 +291,7 @@ public class PortalDirectoryService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> operators(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return asText(SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_operator_list()")
                 .query()
                 .listOfRows()));
@@ -299,7 +299,7 @@ public class PortalDirectoryService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> operator(PortalUser actor, String operatorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return operatorRow(operatorId);
     }
 
@@ -312,7 +312,7 @@ public class PortalDirectoryService {
 
     @Transactional
     public Map<String, Object> saveOperator(PortalUser actor, String operatorId, Operator o) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         if (isBlank(o.code()) || isBlank(o.name())) {
             throw Fail.badRequest("error.operator.code_and_name_required");
         }
@@ -349,7 +349,7 @@ public class PortalDirectoryService {
     @Transactional
     public Map<String, Object> setOperatorActive(PortalUser actor, String operatorId,
                                                  boolean active) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         operatorRow(operatorId);
         jdbc.sql("SELECT dbo.admin_set_operator_active(:id::uuid, :active)")
                 .param("id", operatorId)
@@ -366,7 +366,7 @@ public class PortalDirectoryService {
      */
     @Transactional
     public void deleteOperator(PortalUser actor, String operatorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         operatorRow(operatorId);
 
         Map<String, Object> usage = usage("operator_usage", operatorId, "uuid");

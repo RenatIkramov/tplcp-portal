@@ -130,7 +130,7 @@ class UserCardAccessTest extends BrowserTestBase {
                     .param("l", login).query(String.class).single());
             assertNoJsErrors();
         } finally {
-            for (String table : List.of("user_depositor_access", "user_warehouse_access", "user_settings")) {
+            for (String table : List.of("user_depositor_access", "user_warehouse_access")) {
                 owner().jdbc.sql("DELETE FROM dbo." + table
                         + " WHERE user_id IN (SELECT user_id FROM dbo.app_user WHERE login = :l)")
                         .param("l", login).update();

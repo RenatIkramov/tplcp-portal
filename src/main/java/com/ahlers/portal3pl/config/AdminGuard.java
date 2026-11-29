@@ -12,8 +12,10 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Всё под {@code /api/admin/} — только администратору, и проверка стоит
- * до метода контроллера (аудит 11.11.2026, S2).
+ * Всё под {@code /api/admin/} — только тому, у кого есть хотя бы одно
+ * право группы «Администрирование» (V161; прежде — роли «администратор»),
+ * и проверка стоит до метода контроллера (аудит 11.11.2026, S2). Какое
+ * именно право нужно, проверяет каждый метод.
  *
  * <p>ЧТО БЫЛО. Право проверял каждый метод сам, первой строкой. Это
  * держалось, пока методов было мало: забыть строку в новом — и раздел
@@ -48,7 +50,7 @@ public class AdminGuard implements WebMvcConfigurer, HandlerInterceptor {
     public boolean preHandle(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response,
                              @NonNull Object handler) {
         PortalUser user = session.requireUser(request);
-        users.requireAdmin(user);
+        users.requireAnyAdmin(user);
         return true;
     }
 }

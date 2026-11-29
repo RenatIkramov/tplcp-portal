@@ -61,49 +61,28 @@
     downloadTemplate(btn, '/api/transfers/excel-template', 'transfers.text.transfer_template_file_name');
 
   /**
-   * Кнопки «Скачать шаблон Excel» в товарах и упаковках.
+   * Кнопки «Скачать шаблон Excel» в товарах и упаковках — по своим id,
+   * как у документов (doc-import.js).
    *
-   * Своих идентификаторов у них нет: ищем по тексту-заглушке, которую
-   * прототип поставил в onclick. Кнопка упаковок до V81 так и оставалась
-   * заглушкой — нажатие показывало «Скачивается: Шаблон_Упаковка.xlsx»,
-   * и ничего не скачивалось.
+   * <p>Прежде у кнопок стояла заглушка прототипа «Скачивается:
+   * Шаблон_….xlsx», и этот файл находил кнопку по тексту заглушки
+   * и подменял обработчик (до V81 кнопка упаковок так и оставалась
+   * заглушкой). С 26.11.2026 заглушки в разметке нет.
    *
-   * Какую загрузку обслуживает кнопка-заглушка — по тексту в её onclick.
-   * Строки здесь — образцы поиска, а не надписи: на экран они не идут.
+   * <p>Подключение — сразу при загрузке страницы, а не по входу:
+   * подписчики `onLogin` запускаются только после выбора поклажедателя,
+   * и администратор с несколькими клиентами до выбора видел бы мёртвые
+   * кнопки. Без выбранного клиента сервер сам ответит, что его надо выбрать.
    */
-  function templateOf(onclick){
-    if (onclick.indexOf('Шаблон_Номенклатура') >= 0){
-      return {id: 'skuTemplateBtn', run: btn => window.portalDownloadSkuTemplate(btn)};
-    }
-    if (onclick.indexOf('Шаблон_Упаковка') >= 0){
-      return {id: 'packagingTemplateBtn', run: btn => window.portalDownloadPackagingTemplate(btn)};
-    }
-    return null;
-  }
+  const TEMPLATE_BUTTONS = {
+    skuTemplateBtn: btn => window.portalDownloadSkuTemplate(btn),
+    packagingTemplateBtn: btn => window.portalDownloadPackagingTemplate(btn)
+  };
 
-  /**
-   * Подключение — сразу при загрузке страницы, а не по входу.
-   *
-   * <p>Прежде кнопки подключались из `onLogin`, а подписчики `onLogin`
-   * запускаются только после выбора поклажедателя. Администратор,
-   * которому доступны несколько клиентов, до выбора видел заглушку
-   * прототипа: «Скачивается: Шаблон_Упаковка.xlsx» — и ничего.
-   * Кнопки лежат в разметке страницы и от входа не зависят; без
-   * выбранного клиента сервер сам ответит, что его надо выбрать.
-   */
   function install(){
-    ['ref-sub-sku', 'ref-sub-packaging'].forEach(hostId => {
-      const host = document.getElementById(hostId);
-      if (!host) return;
-      host.querySelectorAll('button').forEach(btn => {
-        // заглушка прототипа узнаётся по своему сообщению (data-args, аудит A3)
-        const target = templateOf(btn.getAttribute('data-args') || '');
-        if (!target) return;
-        btn.removeAttribute('data-call');
-        btn.removeAttribute('data-args');
-        btn.id = btn.id || target.id;
-        btn.onclick = () => target.run(btn);
-      });
+    Object.entries(TEMPLATE_BUTTONS).forEach(([id, run]) => {
+      const btn = /** @type {BusyButton | null} */ (document.getElementById(id));
+      if (btn) btn.onclick = () => run(btn);
     });
   }
 

@@ -64,6 +64,12 @@
       case 'report': return T('audit.part.report', {v: rest});
       // состав комплекта (V151): «kit:<код комплектующей>»
       case 'kit': return T('audit.part.kit', {v: rest});
+      // файл документа (V158): «file:<имя файла>»
+      case 'file': return T('audit.part.file', {v: rest});
+      // право роли (V161): «perm:<код права>»
+      case 'perm': return T('audit.part.perm', {v: T('perm.' + rest)});
+      // раздел журнала (V160): «section:<код>»
+      case 'section': return T('audit.part.section', {v: T('audit.section.' + rest)});
       case 'wms': return rest ? T('audit.part.wms_code', {v: rest}) : T('audit.part.wms');
       default: return part;
     }
@@ -81,6 +87,12 @@
       const key = ev.action === 'create' ? 'audit.action.line_added'
           : ev.action === 'delete' ? 'audit.action.line_deleted' : 'audit.action.line_changed';
       return T(key, {n: line[1]});
+    }
+    // файл документа (V158): «Приложен файл «…»», «Убран файл «…»»
+    const file = /^file:(.*)$/.exec(ev.part || '');
+    if (file && (ev.action === 'create' || ev.action === 'delete')){
+      return ev.action === 'create' ? T('audit.action.file_added', {v: file[1]})
+          : T('audit.action.file_deleted', {v: file[1]});
     }
     const part = partText(ev.part);
     if (ev.action === 'create' && !part) return T(createdKey);
@@ -124,9 +136,19 @@
         }).join('') + '</tbody></table></div>';
   }
 
+  /** Событий на странице истории (V159, решение заказчика 27.11.2026). */
+  const PAGE = 30;
+
   /**
-   * Прочитать и нарисовать историю в host. Читается при каждом показе:
-   * история пополняется, пока карточка открыта.
+   * Прочитать и нарисовать историю в host: последние {@link PAGE} событий,
+   * под ними — «Показать ещё» (V159). Прежде читалась и рисовалась вся
+   * история сразу: у пользователя с 40 тыс. событий карточка открывалась
+   * десятки секунд. Читается при каждом показе: история пополняется,
+   * пока карточка открыта.
+   *
+   * <p>Сервер отдаёт строку на поле события; предел — по событиям. Просим
+   * на одно событие больше страницы: пришло больше — есть что показать ещё,
+   * лишнее событие не рисуем (оно придёт первым на следующей странице).
    * @param {HTMLElement} host
    * @param {string} url
    * @param {{createdKey?: string, stillWanted?: () => boolean}} [opts]
@@ -135,18 +157,57 @@
    */
   async function show(host, url, opts){
     const o = opts || {};
+    const wanted = () => !o.stillWanted || o.stillWanted();
+    /** @type {any[]} */
+    let shown = [];
     host.innerHTML = '<div class="hint">' + esc(T('stock.text.loading_data')) + '</div>';
-    let rows;
+
+    /** @param {number | null} before */
+    async function page(before){
+      const q = 'limit=' + (PAGE + 1) + (before ? '&before=' + before : '');
+      /** @type {any[]} */
+      const rows = (await PORTAL.fetchJson(url + (url.includes('?') ? '&' : '?') + q)) || [];
+      const ids = [...new Set(rows.map(r => r.eventId))];
+      const more = ids.length > PAGE;
+      return {rows: more ? rows.filter(r => r.eventId !== ids[PAGE]) : rows, more};
+    }
+
+    /** @param {boolean} more */
+    function draw(more){
+      host.innerHTML = html(shown, o.createdKey);
+      if (!more) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn ghost history-more';
+      btn.style.marginTop = '10px';
+      btn.textContent = T('audit.button.show_more');
+      btn.onclick = async () => {
+        btn.disabled = true;
+        btn.textContent = T('stock.text.loading_data');
+        try {
+          const next = await page(shown[shown.length - 1].eventId);
+          if (!wanted()) return;
+          shown = shown.concat(next.rows);
+          draw(next.more);
+        } catch (e){
+          btn.disabled = false;
+          btn.textContent = T('audit.button.show_more');
+          if (typeof notify === 'function') notify(e instanceof Error ? e.message : String(e));
+        }
+      };
+      host.appendChild(btn);
+    }
+
+    let first;
     try {
-      rows = await PORTAL.fetchJson(url);
+      first = await page(null);
     } catch (e){
-      if (!o.stillWanted || o.stillWanted()) {
-        host.innerHTML = '<div class="hint">' + esc(e instanceof Error ? e.message : String(e)) + '</div>';
-      }
+      if (wanted()) host.innerHTML = '<div class="hint">' + esc(e instanceof Error ? e.message : String(e)) + '</div>';
       return;
     }
-    if (o.stillWanted && !o.stillWanted()) return;
-    host.innerHTML = html(rows || [], o.createdKey);
+    if (!wanted()) return;
+    shown = first.rows;
+    draw(first.more);
   }
 
   /** Адрес истории карточки справочника или пользователя (V118). */

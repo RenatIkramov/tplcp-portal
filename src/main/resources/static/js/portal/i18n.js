@@ -161,7 +161,7 @@
     ['renderSuppliers', 'renderConsignees', 'renderClientReports',
      'renderBillingServices', 'renderBillingInvoices', 'renderAdminUsers',
      'renderEnumValues', 'renderDepositorsDir', 'renderWarehousesDir',
-     'renderReportCatalog', 'renderReportRuns', 'renderKits', 'renderAuditLog', 'renderIntegration', 'renderDocFiles'
+     'renderReportCatalog', 'renderReportRuns', 'renderKits', 'renderAuditLog', 'renderIntegration', 'renderDocFiles', 'renderRoles'
     ].forEach(name => {
       if (typeof window[name] === 'function') safely(name, window[name]);
     });
@@ -555,7 +555,7 @@
     // а не от выбранного поклажедателя. На onLogin администратор, которому
     // доступны все клиенты, не получал ни того, ни другого до выбора.
     PORTAL.onSession(() => {
-      if (PORTAL.isAdmin()){
+      if (PORTAL.can('admin.texts')){
         addAdminScreen();
       }
       // язык из учётной записи: он мог отличаться от языка формы входа.

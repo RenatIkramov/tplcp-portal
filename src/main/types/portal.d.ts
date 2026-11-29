@@ -63,6 +63,12 @@ declare global {
     login: string;
     fullName: string | null;
     roleCode: string;
+    /** вид роли (V161, V165): depositor, warehouse, office, admin */
+    roleKind: string | null;
+    /** права роли (V161) */
+    permissions: string[];
+    /** «все поклажедатели» у роли не вида «Поклажедатель» (аудит 28.11, C2) */
+    allDepositors?: boolean;
     locale: string | null;
     mustChangePassword: boolean;
     depositors: SessionDepositor[];
@@ -162,6 +168,7 @@ declare global {
     role: string; login: string; fullName: string | null;
     position: string; organization: string; phone: string; lastLogin: string;
     /** строка режима под шапкой: «Организация: …», «Режим администратора…» */
+    roleKind: string;
     modeLine: string; hiddenTabs: string[]; hideServicesTab: boolean;
     canCreateReceipts: boolean; canCreateOrders: boolean; canCreateTransfers: boolean;
     canUploadSkuExcel: boolean; canUploadPackagingExcel: boolean;
@@ -242,12 +249,18 @@ declare global {
     reloadAll(): void;
     reloadSession(): Promise<unknown>;
     isAdmin(): boolean;
+    /** право роли (V161) */
+    can(permission: string): boolean;
+    /** вид роли вошедшего (V161) */
+    roleKind(): string;
     /** Вошедший для экрана (auth.js); null — до входа. */
     uiUser?: PortalUiUser | null;
     /** Скрыт ли вошедшему раздел меню (transfers, billing): экран туда не ходит. */
     sectionHidden(tab: string): boolean;
     /** Используются ли у клиента комплекты (core.js, V155). */
     kitsEnabled(): boolean;
+    /** Используются ли у клиента упаковки (core.js, V157). */
+    packagingsEnabled(): boolean;
     /** Последний открытый раздел меню (core.js) — к нему ведут «Назад». */
     lastView: string;
     /** Перед переходом в раздел; false — переход отменён (core.js). */

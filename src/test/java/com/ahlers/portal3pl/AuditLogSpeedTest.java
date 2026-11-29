@@ -32,14 +32,16 @@ class AuditLogSpeedTest extends PortalTestBase {
     void preparingSettingsIsNotJournaled() {
         signIn();   // соединения теперь несут логин клиента — как в любой проверке
         // проверка что-то поменяла клиенту — возврату есть что возвращать
-        new org.springframework.transaction.support.TransactionTemplate(txManager).executeWithoutResult(tx -> {
-            jdbc.sql("SELECT set_config('app.actor', '', true)").query().listOfRows();
-            jdbc.sql("UPDATE dbo.user_settings SET hide_billing_tab = true WHERE user_id = :id::uuid")
-                    .param("id", userId(USER)).update();
-        });
+        // (V161: права — у роли; снятое право тоже вернёт возврат настроек)
+        owner().jdbc.sql("UPDATE dbo.app_user SET position = 'QA-журнал' WHERE user_id = :id::uuid")
+                .param("id", userId(USER)).update();
+        owner().jdbc.sql("""
+                        DELETE FROM dbo.role_permission WHERE perm_code = 'view.billing'
+                           AND role_id = (SELECT id FROM dbo.enum_user_role WHERE code = 'depositor')
+                        """).update();
         long before = rows();
         PersonalSettings settings = new PersonalSettings(owner(), List.of(USER, OTHER_USER),
-                passwordEncoder.encode(USER_PASSWORD)).remember();
+                hashOf(USER_PASSWORD)).remember();
         settings.startClean();
         settings.restore();
         assertEquals(before, rows(), "подготовка настроек проверки попала в журнал действий");

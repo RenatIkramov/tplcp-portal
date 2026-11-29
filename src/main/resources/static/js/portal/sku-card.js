@@ -19,12 +19,10 @@
   const PORTAL = window.PORTAL;
   if (!PORTAL) return;
 
-  /** Кто ведёт справочник: и сотрудник склада тоже (решение заказчика 11.11.2026). */
-  const EDITOR_ROLES = ['depositor', 'manager', 'staff', 'admin'];
-  const mayEdit = () => EDITOR_ROLES.includes(PORTAL.session ? PORTAL.session.roleCode : '');
-  /** Состав комплекта вручную, пока его нет из WMS: администратор и сотрудник склада (V154). */
-  const KIT_EDITOR_ROLES = ['staff', 'admin'];
-  const mayEditKit = () => KIT_EDITOR_ROLES.includes(PORTAL.session ? PORTAL.session.roleCode : '');
+  /** Кто ведёт справочник — право роли (V161). */
+  const mayEdit = () => PORTAL.can('dir.sku');
+  /** Состав комплекта вручную, пока его нет из WMS, — право роли (V161). */
+  const mayEditKit = () => PORTAL.can('dir.kits');
 
   /**
    * Состояние карточки. Вкладки перерисовывают тело целиком, и после
@@ -310,6 +308,7 @@
 
     // «История» и «Отчёты» — у сохранённого товара и не во время правки
     const tabs = TABS.filter(t => t.id === 'kit' ? isKit() || !!state.kitForm
+        : t.id === 'packaging' ? PORTAL.packagingsEnabled()
         : (t.id !== 'history' && t.id !== 'reports')
           || (state.skuId && state.mode === 'view' && (t.id !== 'reports' || !!PORTAL.clientReports)));
     if (!tabs.some(t => t.id === state.tab)) state.tab = 'general';

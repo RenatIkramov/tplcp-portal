@@ -162,10 +162,10 @@ class AuditReportsTest extends PortalTestBase {
         PortalUser client = authService.authenticate(USER, USER_PASSWORD);
         signInAs(USER, DEPOSITOR);
         try {
-            expectRejection(403, () -> audit.history(client, "report", "00000000-0000-0000-0000-000000000000"));
+            expectRejection(403, () -> audit.history(client, "report", "00000000-0000-0000-0000-000000000000", null, null));
         } finally {
             com.ahlers.portal3pl.config.DepositorContext.clear();
         }
-        assertTrue(audit.history(portalAdmin(), "report", "00000000-0000-0000-0000-000000000000").isEmpty());
+        assertTrue(audit.history(portalAdmin(), "report", "00000000-0000-0000-0000-000000000000", null, null).isEmpty());
     }
 }

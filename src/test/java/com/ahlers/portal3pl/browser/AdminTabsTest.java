@@ -47,11 +47,13 @@ class AdminTabsTest extends BrowserTestBase {
                 labels("#adminGroupTabs"),
                 "верхний ряд администрирования собран не из тех групп");
 
-        // Справочники портала — все пять, в заданном порядке. Единицы,
-        // типы заказов и поступлений с V95 — в группе «Перечисления».
+        // Справочники портала — все шесть, в заданном порядке. Единицы,
+        // типы заказов и поступлений с V95 — в группе «Перечисления»;
+        // «Роли» с V161 — рядом с «Пользователями».
         assertEquals(List.of(text("admin.title.operator_organization"),
                         text("references.button.warehouses"),
                         text("references.button.users"),
+                        text("admin.button.roles"),
                         text("references.button.depositors"),
                         text("references.button.languages")),
                 labels("#adminSubTabs"),

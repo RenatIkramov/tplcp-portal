@@ -41,7 +41,7 @@ public class FileStorageController {
 
     @GetMapping("/api/admin/file-storage")
     public Map<String, Object> storage(HttpServletRequest request) {
-        users.requireAdmin(session.requireUser(request));
+        users.require(session.requireUser(request), "admin.integration");
         FileStore.Usage usage = store.usage();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("location", usage.location());

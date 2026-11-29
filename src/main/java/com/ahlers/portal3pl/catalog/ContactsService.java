@@ -50,7 +50,9 @@ public class ContactsService {
     @Transactional(readOnly = true)
     public Map<String, Object> page(PortalUser user) {
         String depositorId = DepositorContext.depositorId();
-        boolean isClient = "depositor".equals(user.roleCode());
+        // клиент — по виду роли (V161), а не по её коду: роль могут завести свою
+        boolean isClient = "depositor".equals(jdbc.sql("SELECT dbo.auth_role_kind_by_login(:login::text)")
+                .param("login", user.login()).query(String.class).optional().orElse(""));
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("operators", operators(isClient ? depositorId : null));

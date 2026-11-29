@@ -4,6 +4,7 @@ import com.ahlers.portal3pl.admin.AdminUserService;
 import com.ahlers.portal3pl.auth.PortalUser;
 import com.ahlers.portal3pl.common.Fail;
 import com.ahlers.portal3pl.common.SqlRows;
+import com.ahlers.portal3pl.config.CurrentUser;
 import com.ahlers.portal3pl.config.DepositorScope;
 import com.ahlers.portal3pl.i18n.LocaleService;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -40,13 +41,15 @@ public class ColumnService {
     private final DepositorScope depositorScope;
     private final LocaleService locales;
     private final AdminUserService users;
+    private final CurrentUser currentUser;
 
     public ColumnService(JdbcClient jdbc, DepositorScope depositorScope,
-                         LocaleService locales, AdminUserService users) {
+                         LocaleService locales, AdminUserService users, CurrentUser currentUser) {
         this.jdbc = jdbc;
         this.depositorScope = depositorScope;
         this.locales = locales;
         this.users = users;
+        this.currentUser = currentUser;
     }
 
     /* ======================= Чтение раскладки ======================= */
@@ -63,13 +66,14 @@ public class ColumnService {
         if (tableKey != null) {
             requireTable(tableKey);
         }
-        return SqlRows.toCamelCase(jdbc
+        // без упаковок у клиента (V157) их колонок в раскладке нет
+        return PackagingColumns.drop(SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.table_columns(:user::uuid, :locale::text, :table::text)")
                 .param("user", user.userId())
                 .param("locale", locales.localeOf(user.login()))
                 .param("table", tableKey)
                 .query()
-                .listOfRows());
+                .listOfRows()), currentUser.packagingsEnabled());
     }
 
     /**
@@ -160,7 +164,7 @@ public class ColumnService {
     /** Разделы для экрана настройки: человеку нужен список, а не 204 строки. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> tables(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.v_column_tables")
                 .query()
@@ -175,7 +179,7 @@ public class ColumnService {
     @Transactional(readOnly = true)
     public List<Map<String, Object>> depositorColumns(PortalUser actor, String depositorId,
                                                       String tableKey) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         if (tableKey != null) {
             requireTable(tableKey);
         }
@@ -194,7 +198,7 @@ public class ColumnService {
     public List<Map<String, Object>> saveDepositorColumn(PortalUser actor, String depositorId,
                                                          String tableKey, String columnId,
                                                          boolean available, boolean byDefault) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         requireTable(tableKey);
         requireColumn(tableKey, columnId);
         if (!available) {
@@ -226,7 +230,7 @@ public class ColumnService {
     @Transactional
     public List<Map<String, Object>> resetDepositorColumns(PortalUser actor, String depositorId,
                                                            String tableKey) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         if (tableKey != null) {
             requireTable(tableKey);
         }
@@ -241,7 +245,7 @@ public class ColumnService {
     /** Сколько настроек колонок заведено руками. */
     @Transactional(readOnly = true)
     public int depositorColumnCount(PortalUser actor, String depositorId, String tableKey) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         // функция возвращает count(*)::int — NULL оттуда не приходит,
         // поэтому проверка на null была мёртвой
         return jdbc
@@ -263,7 +267,7 @@ public class ColumnService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> fieldLabels(PortalUser actor, String depositorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.admin_field_labels(:dep::uuid)")
                 .param("dep", depositorId)
@@ -280,7 +284,7 @@ public class ColumnService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> fieldCatalog(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         return SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.admin_field_catalog(:locale::text)")
                 .param("locale", locales.localeOf(actor.login()))
@@ -293,7 +297,7 @@ public class ColumnService {
     public List<Map<String, Object>> saveFieldLabel(PortalUser actor, String depositorId,
                                                     String objectCode, String fieldId,
                                                     String label) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         if (fieldId == null || fieldId.isBlank()) {
             throw Fail.badRequest("error.field.required");
         }
@@ -351,7 +355,7 @@ public class ColumnService {
      */
     @Transactional
     public void copySettings(PortalUser actor, String fromUserId, String toUserId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.users");
         if (fromUserId == null || fromUserId.isBlank() || toUserId == null || toUserId.isBlank()) {
             throw Fail.badRequest("error.settings.copy_both_required");
         }

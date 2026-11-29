@@ -5,7 +5,6 @@ import com.ahlers.portal3pl.common.MsgRef;
 import com.ahlers.portal3pl.common.PortalException;
 import com.ahlers.portal3pl.common.SqlRows;
 import com.ahlers.portal3pl.config.CurrentUser;
-import com.ahlers.portal3pl.config.DepositorContext;
 import com.ahlers.portal3pl.config.DepositorScope;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -410,15 +409,8 @@ public class PartnerWriteService {
      * администратор (решение заказчика 11.11.2026, как у товаров).
      */
     private void requireEditor() {
-        String role = jdbc.sql("SELECT dbo.auth_role_by_login(:login::text)")
-                .param("login", DepositorContext.userLogin())
-                .query(String.class)
-                .optional()
-                .orElse("");
-        if (!List.of("depositor", "manager", "staff", "admin").contains(role)) {
-            throw Fail.forbidden("error.access.partners");
-        }
-        currentUser.requireUserId();   // заодно убеждаемся, что учётка активна
+        // право роли (V161; прежде — список ролей в коде)
+        currentUser.requirePermission("dir.partners", "error.access.partners");
     }
 
     /** Идентификаторы — строками (см. SkuWriteService: из базы они приходят как UUID). */

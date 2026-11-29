@@ -1,5 +1,6 @@
 package com.ahlers.portal3pl.documents;
 
+import com.ahlers.portal3pl.audit.AuditService;
 import com.ahlers.portal3pl.auth.PortalUser;
 import com.ahlers.portal3pl.common.Fail;
 import com.ahlers.portal3pl.config.DepositorScope;
@@ -105,11 +106,14 @@ public class DocumentService {
         return repository.lines(type, docId);
     }
 
-    /** История документа (V116). Чужой документ — пустая история: журнал под RLS. */
+    /**
+     * История документа (V116). Чужой документ — пустая история: журнал под RLS.
+     * Страницей (V159): {@code limit} событий старше {@code before}; без них — вся.
+     */
     @Transactional(readOnly = true)
-    public List<Map<String, Object>> history(DocumentType type, String docId) {
+    public List<Map<String, Object>> history(DocumentType type, String docId, Long before, Integer limit) {
         depositorScope.apply();
-        return repository.history(type, docId);
+        return repository.history(type, docId, before, AuditService.pageLimit(limit));
     }
 
     @Transactional(readOnly = true)

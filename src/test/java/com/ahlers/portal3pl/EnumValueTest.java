@@ -69,8 +69,11 @@ class EnumValueTest extends PortalTestBase {
         PortalUser admin = portalAdmin();
         Map<String, Object> answer = values.list(admin);
 
-        assertEquals(Integer.parseInt(singleValue("SELECT count(*)::text FROM dbo.enum_registry")),
+        // кроме тех, что ведут на своём экране: роли — экран «Роли» (V161)
+        assertEquals(Integer.parseInt(singleValue("SELECT count(*)::text FROM dbo.enum_registry WHERE NOT own_screen")),
                 list(answer, "enums").size(), "в группе — все перечисления реестра");
+        assertTrue(list(answer, "enums").stream().noneMatch(e -> "enum_user_role".equals(e.get("enumKey"))),
+                "роли остались в «Перечислениях», хотя у них свой экран");
 
         // Переводы — только на включённые языки, кроме основного:
         // английское имя и есть основное, а выключенный язык человек

@@ -104,6 +104,7 @@ public class PackagingImportService {
     @Transactional
     public String check(PortalUser user, String fileName, byte[] content) {
         current.requireExcelUpload(KIND);
+        current.requirePackagingsEnabled();
         depositorScope.apply();
         support.requireFile(fileName, content);
         support.cleanup();
@@ -566,6 +567,7 @@ public class PackagingImportService {
      */
     public Map<String, Object> apply(PortalUser user, String importId, boolean creating) {
         current.requireExcelUpload(KIND);
+        current.requirePackagingsEnabled();
         return support.apply(user, importId, KIND, creating, (ids, values) -> {
             boolean makeOrderUnit = "true".equalsIgnoreCase(String.valueOf(values.get(ORDER_UNIT)));
             Map<String, Object> fields = new LinkedHashMap<>(values);

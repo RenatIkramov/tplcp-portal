@@ -65,6 +65,7 @@ public class PackagingTemplateService {
         // кому загружать нельзя, тому и шаблон незачем, он только вводил
         // бы в заблуждение.
         current.requireExcelUpload("packaging");
+        current.requirePackagingsEnabled();
         depositorScope.apply();
         Map<String, Object> depositor = SkuTemplateService.depositor(jdbc, depositorScope);
         Map<String, String> labels = new HashMap<>();

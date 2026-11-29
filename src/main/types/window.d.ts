@@ -21,6 +21,8 @@ declare global {
 
   // portal/audit-log.js
   var renderAuditLog: () => any;
+  var renderRoles: () => any;
+  var portalReloadAdminUsers: () => any;
 
   // portal/report-runs.js
   var renderReportRuns: () => any;

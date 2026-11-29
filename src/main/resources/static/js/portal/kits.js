@@ -20,8 +20,8 @@
   const {esc, say, messageOf} = window.PORTAL;
   const T_ = (k, p) => (typeof T === 'function' ? T(k, p) : k);
 
-  const KIT_EDITOR_ROLES = ['staff', 'admin'];
-  const mayEditKit = () => KIT_EDITOR_ROLES.includes(PORTAL.session ? PORTAL.session.roleCode : '');
+  /** Состав вручную — право роли «состав комплекта вручную» (V161). */
+  const mayEditKit = () => PORTAL.can('dir.kits');
 
   const state = {
     /** @type {any[]} */ rows: [],

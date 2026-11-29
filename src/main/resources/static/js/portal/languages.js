@@ -38,7 +38,8 @@
   const state = {rows: [], loaded: false};
   PORTAL.languages = state;
 
-  const isAdmin = () => PORTAL.session && PORTAL.session.roleCode === 'admin';
+  /** Языки — во «Общих справочниках»: то же право (V161). */
+  const isAdmin = () => PORTAL.can('admin.directories');
 
   /* ================= Разметка вкладки ================= */
 

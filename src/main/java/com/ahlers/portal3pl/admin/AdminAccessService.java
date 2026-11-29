@@ -30,7 +30,7 @@ public class AdminAccessService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> warehouses(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.users");
         return SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_warehouses()")
                 .query().listOfRows());
     }
@@ -39,7 +39,7 @@ public class AdminAccessService {
 
     @Transactional(readOnly = true)
     public List<String> warehousesOfUser(PortalUser actor, String userId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.users");
         return jdbc.sql("SELECT warehouse_id FROM dbo.admin_user_warehouses(:id::uuid)")
                 .param("id", userId)
                 .query(String.class)

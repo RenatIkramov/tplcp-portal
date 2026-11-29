@@ -40,10 +40,6 @@ class AdminUserTest extends PortalTestBase {
                 DELETE FROM dbo.user_warehouse_access
                  WHERE user_id IN (SELECT user_id FROM dbo.app_user WHERE login LIKE 'p.%.test@%')
                 """).update();
-        owner().jdbc.sql("""
-                DELETE FROM dbo.user_settings
-                 WHERE user_id IN (SELECT user_id FROM dbo.app_user WHERE login LIKE 'p.%.test@%')
-                """).update();
         owner().jdbc.sql("DELETE FROM dbo.app_user WHERE login LIKE 'p.%.test@%'").update();
     }
 

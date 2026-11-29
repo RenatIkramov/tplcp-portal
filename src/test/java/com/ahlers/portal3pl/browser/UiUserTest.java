@@ -33,9 +33,7 @@ class UiUserTest extends BrowserTestBase {
         assertFalse(String.valueOf(user.get("line")).isBlank(), "строка режима под шапкой пуста");
 
         // права с сервера на лету — тем же правилом, что при входе
-        jdbc.sql("UPDATE dbo.user_settings SET hide_billing_tab = true"
-                        + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = :l)")
-                .param("l", USER).update();
+        revokeFromClient("view.billing");
         page.evaluate("() => PORTAL.refreshSettings()");
         page.waitForFunction("() => PORTAL.uiUser.hiddenTabs.includes('billing')");
         assertTrue(sectionHidden("billing"), "скрытый раздел не скрыт после обновления настроек");

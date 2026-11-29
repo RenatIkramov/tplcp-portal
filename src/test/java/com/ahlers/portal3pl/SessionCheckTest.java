@@ -1,6 +1,12 @@
 package com.ahlers.portal3pl;
 
+import com.ahlers.portal3pl.admin.AdminUserService;
+import com.ahlers.portal3pl.auth.PortalUser;
+import com.ahlers.portal3pl.config.DepositorContext;
+import com.ahlers.portal3pl.team.TeamService;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
@@ -33,6 +39,32 @@ class SessionCheckTest extends PortalTestBase {
 
     @LocalServerPort
     int port;
+
+    @Autowired
+    AdminUserService admins;
+
+    @Autowired
+    TeamService team;
+
+    /** Администратор поклажедателя проверки (аудит 28.11, T1) — удаляется после. */
+    private static final String DEP_ADMIN = "p.team.session.test@ahlers.com";
+
+    @AfterEach
+    void removeDepositorAdmin() {
+        for (String table : List.of("user_depositor_access", "user_warehouse_access")) {
+            owner().jdbc.sql("DELETE FROM dbo." + table + " WHERE user_id IN"
+                    + " (SELECT user_id FROM dbo.app_user WHERE login = :l)").param("l", DEP_ADMIN).update();
+        }
+        owner().jdbc.sql("DELETE FROM dbo.app_user WHERE login = :l").param("l", DEP_ADMIN).update();
+    }
+
+    /** Администратор поклажедателя «Рога и Копыта», вошедший в службу кабинета. */
+    private PortalUser depositorAdmin() {
+        admins.create(portalAdmin(), new AdminUserService.Profile(DEP_ADMIN, "Проверка сеансов", "depositor_admin",
+                "Проверка", "Проверка", null, List.of(depositorId(USER, DEPOSITOR))), "Parol-2026");
+        DepositorContext.set(DEP_ADMIN, null);
+        return authService.authenticate(DEP_ADMIN, "Parol-2026");
+    }
 
     private HttpClient signedIn(String password) throws Exception {
         HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
@@ -67,6 +99,24 @@ class SessionCheckTest extends PortalTestBase {
         assertEquals(200, send(client, "GET", "/api/stock", null).statusCode());
         owner().jdbc.sql("UPDATE dbo.app_user SET is_active = false WHERE login = :l").param("l", USER).update();
         assertEnded(client, "блокировка");
+    }
+
+    /** Блокировка из кабинета (V162) гасит сеанс так же, как блокировка администратором. */
+    @Test
+    void blockingFromTheCabinetEndsTheOpenSession() throws Exception {
+        HttpClient client = signedIn(USER_PASSWORD);
+        assertEquals(200, send(client, "GET", "/api/stock", null).statusCode());
+        team.setActive(depositorAdmin(), userId(USER), false);
+        assertEnded(client, "блокировка из кабинета");
+    }
+
+    /** Временный пароль из кабинета гасит открытый сеанс. */
+    @Test
+    void passwordFromTheCabinetEndsTheOpenSession() throws Exception {
+        HttpClient client = signedIn(USER_PASSWORD);
+        assertEquals(200, send(client, "GET", "/api/stock", null).statusCode());
+        team.issuePassword(depositorAdmin(), userId(USER));
+        assertEnded(client, "временный пароль из кабинета");
     }
 
     @Test

@@ -85,6 +85,8 @@ INSERT INTO dbo.warehouse (warehouse_id, code, name, address, responsible, phone
 -- ---------------------------------------------------------------------
 INSERT INTO dbo.depositor_settings (depositor_id, hide_transfers_tab) VALUES ('a57ede5e-edea-4615-bd2c-da30642d82fb', 'false') ON CONFLICT DO NOTHING;
 INSERT INTO dbo.depositor_settings (depositor_id, hide_transfers_tab) VALUES ('fb2f8613-8a9a-461e-aa56-92d8d25ec5b5', 'false') ON CONFLICT DO NOTHING;
+-- упаковки (V157) включены у «Рога и Копыта»: на нём проверяют задел по упаковкам
+UPDATE dbo.depositor_settings SET packagings_enabled = true WHERE depositor_id = 'a57ede5e-edea-4615-bd2c-da30642d82fb';
 
 -- ---------------------------------------------------------------------
 -- app_user — пользователи
@@ -120,17 +122,7 @@ INSERT INTO dbo.app_user (user_id, login, password_hash, full_name, role_id, "po
 INSERT INTO dbo.app_user (user_id, login, password_hash, full_name, role_id, "position", organization, phone, is_active, last_login_at, failed_login_count, locked_until, password_changed_at, must_change_password, locale_id) VALUES ('e55f9c09-9367-4bd7-afbc-e5b7cd38caf1', 'client@mol-reki.kz', '$2a$10$LZ.l0KhJyAVxNsDUGPJequdQGAizEzyouHIcBSj8Lqif7HevpYmZW', 'Корейко А.И.', '1', 'Менеджер по логистике', 'ТОО «Молочные реки»', '+7 701 000 00 02', 'true', '2026-10-13 20:50:54.305668', '0', NULL, '2026-10-05 15:32:05.939559+05', 'false', NULL) ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------
--- user_settings — настройки пользователей
 -- ---------------------------------------------------------------------
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('ae9b8b0a-b25a-4a40-aa64-3921a4b1c2ae', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('84062747-661c-446f-aaf7-d6efa18e59bd', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('712c56d8-9075-4289-a455-29b8b4756060', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('01b7d664-3572-45a9-985c-8f2ff432b300', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('4520e1b4-b725-487d-aed3-4ed95247a209', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('014ea4cb-2c1a-4b82-b67f-e9f827c0787d', NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('b6e4a5f2-82b0-4bad-bcc1-746f0a7f21bb', 'false', 'true', 'true', 'true', 'false', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('e55f9c09-9367-4bd7-afbc-e5b7cd38caf1', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
-INSERT INTO dbo.user_settings (user_id, hide_billing_tab, hide_services_tab, can_create_receipts, can_create_orders, can_create_transfers, can_upload_sku_excel, can_upload_packaging_excel, can_edit_transport) VALUES ('39173018-3f4e-4f2e-88e3-e989e4b7a9ce', 'false', 'false', 'true', 'true', 'true', 'true', 'true', 'true') ON CONFLICT DO NOTHING;
 
 -- ---------------------------------------------------------------------
 -- user_depositor_access — доступы к поклажедателям
@@ -176,6 +168,34 @@ UPDATE dbo.app_user SET all_warehouses = false
 UPDATE dbo.app_user u SET all_depositors = true
   FROM dbo.enum_user_role r
  WHERE r.id = u.role_id AND r.code IN ('admin', 'staff');
+
+-- ---------------------------------------------------------------------
+-- новые роли (V161–V163) — по человеку на роль, чтобы пройти кабинет
+-- и права руками. Пароль тот же, Portal123!. Роль — по коду: у новых
+-- ролей номер выдаёт next_enum_id, и в разных базах он разный.
+--   director@roga-kopyta.kz — администратор поклажедателя «Рога и Копыта»:
+--     блокирует людей своей компании (client@, blocked@);
+--   storekeeper@ahlers.com  — кладовщик склада Алматы: смотрит, не заводит;
+--     им управляет оператор склада warehouse@ahlers.com (тот же склад);
+--   sales.head@ahlers.com   — начальник отдела продаж: управляет
+--     менеджерами (n.nazarbayev@, s.akhmetova@) и людьми всех клиентов.
+-- ---------------------------------------------------------------------
+INSERT INTO dbo.app_user (user_id, login, password_hash, full_name, role_id, "position", organization, phone,
+                          is_active, password_changed_at, must_change_password, all_depositors, all_warehouses)
+SELECT v.user_id::uuid, v.login, '$2a$10$LZ.l0KhJyAVxNsDUGPJequdQGAizEzyouHIcBSj8Lqif7HevpYmZW', v.full_name, r.id, v.pos, v.org, v.phone,
+       true, '2026-11-28 10:00:00+05', false, v.all_deps, v.all_whs
+  FROM (VALUES
+    ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a01', 'director@roga-kopyta.kz', 'Паниковский М.С.', 'depositor_admin',
+     'Директор', 'ТОО «Рога и Копыта»', '+7 701 000 00 04', false, false),
+    ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a02', 'storekeeper@ahlers.com', 'Балаганов Ш.', 'storekeeper',
+     'Кладовщик', 'Ahlers Logistics', '8 701 442 33 33', true, false),
+    ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a03', 'sales.head@ahlers.com', 'Корейко А.И.', 'sales_head',
+     'Начальник отдела продаж', 'Ahlers Logistics', '8 701 442 44 44', true, true)
+  ) AS v(user_id, login, full_name, role_code, pos, org, phone, all_deps, all_whs)
+  JOIN dbo.enum_user_role r ON r.code = v.role_code
+ON CONFLICT DO NOTHING;
+-- их доступы — ниже, после «Счётчиков»: ключ доступа выдаёт счётчик,
+-- а до того он стоит на единице и наткнулся бы на вставленные выше строки
 
 -- ---------------------------------------------------------------------
 -- supplier — поставщики
@@ -399,6 +419,16 @@ BEGIN
   END LOOP;
 END
 $seq$;
+
+-- доступы демо-учёток новых ролей (V161–V163) — счётчиком, поэтому после него
+INSERT INTO dbo.user_depositor_access (user_id, depositor_id)
+VALUES ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a01', 'a57ede5e-edea-4615-bd2c-da30642d82fb')
+ON CONFLICT (user_id, depositor_id) DO NOTHING;
+INSERT INTO dbo.user_warehouse_access (user_id, warehouse_id) VALUES
+  ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a01', 'WH-ALA'),
+  ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a01', 'WH-KGD'),
+  ('c3a1f0d2-5b7e-4e21-9a41-6f2d8b1e0a02', 'WH-ALA')
+ON CONFLICT (user_id, warehouse_id) DO NOTHING;
 
 SET session_replication_role = origin;
 

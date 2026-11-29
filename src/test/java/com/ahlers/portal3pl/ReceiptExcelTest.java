@@ -171,8 +171,7 @@ class ReceiptExcelTest extends PortalTestBase {
     @Test
     void receiptsNeedTheRightToCreateThem() {
         PortalUser user = user();
-        inContext("UPDATE dbo.user_settings SET can_create_receipts = false"
-                + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
+        revokeFromClient("doc.receipts");
         expectRejection(403, () -> templates.build(user, DocumentType.RECEIPTS));
         expectRejection(403, () -> imports.importFile(user, DocumentType.RECEIPTS, "Поступление.xlsx",
                 new byte[]{1}));

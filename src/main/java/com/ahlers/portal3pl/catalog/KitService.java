@@ -3,7 +3,6 @@ package com.ahlers.portal3pl.catalog;
 import com.ahlers.portal3pl.common.Fail;
 import com.ahlers.portal3pl.common.SqlRows;
 import com.ahlers.portal3pl.config.CurrentUser;
-import com.ahlers.portal3pl.config.DepositorContext;
 import com.ahlers.portal3pl.config.DepositorScope;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -31,9 +30,6 @@ import java.util.Set;
  */
 @Service
 public class KitService {
-
-    /** Кто задаёт состав вручную (решение 22.11.2026). */
-    private static final List<String> KIT_EDITORS = List.of("staff", "admin");
 
     private final JdbcClient jdbc;
     private final DepositorScope depositorScope;
@@ -205,16 +201,8 @@ public class KitService {
         }
     }
 
-    /** Состав вручную задают администратор и сотрудник склада. */
+    /** Состав вручную — право роли «состав комплекта вручную» (V161; прежде — роли staff и admin). */
     private void requireKitEditor() {
-        String role = jdbc.sql("SELECT dbo.auth_role_by_login(:login::text)")
-                .param("login", DepositorContext.userLogin())
-                .query(String.class)
-                .optional()
-                .orElse("");
-        if (!KIT_EDITORS.contains(role)) {
-            throw Fail.forbidden("error.kit.forbidden");
-        }
-        currentUser.requireUserId();
+        currentUser.requirePermission("dir.kits", "error.kit.forbidden");
     }
 }

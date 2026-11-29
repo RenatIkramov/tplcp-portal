@@ -563,23 +563,15 @@ class SkuImportTest extends PortalTestBase {
 
     @Test
     void importIsRefusedWhenUploadIsDisabled() {
-        inContext("INSERT INTO dbo.user_settings (user_id, can_upload_sku_excel)"
-                + " SELECT user_id, false FROM dbo.app_user WHERE login = '" + USER + "'"
-                + " ON CONFLICT (user_id) DO UPDATE SET can_upload_sku_excel = false");
+        revokeFromClient("excel.sku");
         byte[] content = file(
                 List.of("Коммерческий код *", "Наименование товара *", "Базовая единица измерения *"),
                 List.of(row(PREFIX + "NO", "Нельзя", "шт")));
 
         signIn();
         PortalUser user = authService.authenticate(USER, USER_PASSWORD);
-        try {
-            // §6.3: право проверяется на сервере, а не скрытием кнопки
-            expectRejection(403, () -> imports.check(user, "Номенклатура.xlsx", content));
-        } finally {
-            inContext("UPDATE dbo.user_settings SET can_upload_sku_excel = true"
-                    + " WHERE user_id IN (SELECT user_id FROM dbo.app_user"
-                    + " WHERE login = '" + USER + "')");
-        }
+        // §6.3: право проверяется на сервере, а не скрытием кнопки
+        expectRejection(403, () -> imports.check(user, "Номенклатура.xlsx", content));
     }
 
     @Test
@@ -834,7 +826,7 @@ class SkuImportTest extends PortalTestBase {
         // не тот автор.
         //
         // Код отказа не фиксируем: другому пользователю загрузка может
-        // быть не разрешена вовсе (403 по can_upload_sku_excel), а если
+        // быть не разрешена вовсе (403 без права excel.sku), а если
         // разрешена — отказ будет по несовпадению автора (409). Важно
         // не то, какой из двух запретов сработал, а что товар не создан.
         PortalUser admin = portalAdmin();

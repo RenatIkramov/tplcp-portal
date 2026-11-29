@@ -507,18 +507,12 @@ class DraftTest extends PortalTestBase {
     void transportInDraftNeedsTheRight() {
         signIn();
         String docId = header(draft(Map.of())).get("docId").toString();
-        inContext("UPDATE dbo.user_settings SET can_edit_transport = false"
-                + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
-        try {
-            signIn();
-            Map<String, Object> card = drafts.updateHeader(DocumentType.RECEIPTS, docId,
-                    Map.of("car_number", "999 ZZZ 02", "comment", "шапка пишется"));
-            assertNull(header(card).get("carNumber"), "транспорт без права записался");
-            assertEquals("шапка пишется", header(card).get("comment"), "остальная шапка пишется");
-        } finally {
-            inContext("UPDATE dbo.user_settings SET can_edit_transport = true"
-                    + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
-        }
+        revokeFromClient("doc.transport");
+        signIn();
+        Map<String, Object> card = drafts.updateHeader(DocumentType.RECEIPTS, docId,
+                Map.of("car_number", "999 ZZZ 02", "comment", "шапка пишется"));
+        assertNull(header(card).get("carNumber"), "транспорт без права записался");
+        assertEquals("шапка пишется", header(card).get("comment"), "остальная шапка пишется");
     }
 
     /** Подтверждение: транспорт из черновика уходит вслед за документом. */

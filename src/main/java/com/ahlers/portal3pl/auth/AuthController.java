@@ -122,6 +122,8 @@ public class AuthController {
         response.put("login", user.login());
         response.put("fullName", user.fullName());
         response.put("roleCode", user.roleCode());
+        // вид роли и её права (V161): по ним экран решает, что показывать
+        response.putAll(auth.rights(user.login()));
         // Язык портала берётся из учётной записи: экран применяет его сразу
         // после входа, не дожидаясь, пока человек переключит сам
         response.put("locale", locales.localeOf(user.login()));

@@ -5,7 +5,8 @@
   const PORTAL = window.PORTAL;
   if (!PORTAL) return;
 
-  const isAdmin = () => !!PORTAL.session && PORTAL.session.roleCode === 'admin';
+  /** «Общие справочники и настройки клиентов» — право роли (V161). */
+  const isAdmin = () => PORTAL.can('admin.directories');
   const mayEdit = isAdmin;
 
   // общие помощники — core.js (аудит A4)
@@ -208,7 +209,7 @@
     // «История» (журнал действий, V118) — у сохранённой записи и только
     // администратору: журнал справочников портала читает он один.
     const auditType = HISTORY_TYPES[state.dir];
-    const history = !!(auditType && state.id && !editing && PORTAL.isAdmin());
+    const history = !!(auditType && state.id && !editing && PORTAL.can('admin.directories'));
     // «Отчёты» — какие отчёты каталога выданы клиенту (report-catalog.js, V135)
     const reports = settings && PORTAL.depositorReports ? PORTAL.depositorReports : null;
     const tabs = [{id: 'requisites', key: 'portal.tab.requisites'}]
@@ -536,7 +537,7 @@
     // грузились до выбора поклажедателя, и администратор, которому
     // выбор обязателен, видел пустые справочники.
     PORTAL.onSession(() => {
-      // Раздел открыт только администратору и разработчику; остальным
+      // Раздел — по праву «Общие справочники» (V161); остальным
       // эти экраны и так не показываются (showReferencesSub).
       if (!isAdmin()) return;
       ensureView();

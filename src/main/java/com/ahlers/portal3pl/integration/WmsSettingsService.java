@@ -74,7 +74,7 @@ public class WmsSettingsService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> settings(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.integration");
         // Функцией владельца: список клиентов под RLS администратору без выбранного клиента не виден
         String body = jdbc.sql("SELECT dbo.admin_wms_settings()::text").query(String.class).single();
         return json.readValue(body, new TypeReference<LinkedHashMap<String, Object>>() { });
@@ -82,7 +82,7 @@ public class WmsSettingsService {
 
     @Transactional
     public Map<String, Object> save(PortalUser actor, Settings s) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.integration");
         if (s == null || s.syncTime() == null || !TIME.matcher(s.syncTime().trim()).matches()) {
             throw Fail.badRequest("error.wms_settings.sync_time");
         }

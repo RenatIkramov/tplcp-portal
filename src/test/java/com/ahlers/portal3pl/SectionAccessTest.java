@@ -60,39 +60,34 @@ class SectionAccessTest extends PortalTestBase {
         return client.send(b.build(), HttpResponse.BodyHandlers.ofString());
     }
 
-    private void userSetting(String column, boolean value) {
-        jdbc.sql("UPDATE dbo.user_settings SET " + column + " = :v WHERE user_id = :u::uuid")
-                .param("v", value).param("u", userId(USER)).update();
-    }
-
-    /** Галочка «может создавать заказы» закрывает и создание адресом. */
+    /** Без права роли «Создавать заказы» — не создать и адресом. */
     @Test
     void createRightIsCheckedByServer() throws Exception {
         HttpClient client = signedIn();
         String body = "{\"erp_number\":\"QA-SA-" + System.nanoTime() + "\"}";
 
-        userSetting("can_create_orders", false);
+        revokeFromClient("doc.orders");
         HttpResponse<String> refused = send(client, "POST", "/api/orders", body);
         assertEquals(403, refused.statusCode(), "черновик создан при снятой галочке: " + refused.body());
         assertTrue(refused.body().contains("error.order.create_disabled"), refused.body());
 
-        userSetting("can_create_orders", true);
+        grantToClient("doc.orders");
         HttpResponse<String> allowed = send(client, "POST", "/api/orders",
                 "{\"erp_number\":\"QA-SA-" + System.nanoTime() + "\"}");
         assertEquals(2, allowed.statusCode() / 100, "с галочкой создать нельзя: " + allowed.body());
     }
 
-    /** Скрытый «Биллинг» — ни счетов, ни тарифов по адресу. */
+    /** Без права «Видеть биллинг» — ни счетов, ни тарифов по адресу. */
     @Test
     void hiddenBillingIsClosed() throws Exception {
         HttpClient client = signedIn();
-        userSetting("hide_billing_tab", true);
+        revokeFromClient("view.billing");
         for (String path : new String[]{"/api/invoices", "/api/service-tariffs"}) {
             HttpResponse<String> answer = send(client, "GET", path, null);
             assertEquals(403, answer.statusCode(), path + ": скрытый раздел отдан");
             assertTrue(answer.body().contains("error.access.section_hidden"), answer.body());
         }
-        userSetting("hide_billing_tab", false);
+        grantToClient("view.billing");
         assertEquals(200, send(client, "GET", "/api/invoices", null).statusCode());
         assertEquals(200, send(client, "GET", "/api/service-tariffs", null).statusCode());
     }

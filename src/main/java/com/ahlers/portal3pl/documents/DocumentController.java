@@ -85,10 +85,15 @@ public class DocumentController {
         return service.lineDetails(DocumentType.ofPath(docType), docId, lineNumber);
     }
 
-    /** История документа: кто, когда и что менял (журнал действий, V116). */
+    /**
+     * История документа: кто, когда и что менял (журнал действий, V116).
+     * Страницей (V159): {@code limit} событий старше {@code before}; без них — вся.
+     */
     @GetMapping("/{docId}/history")
-    public List<Map<String, Object>> history(@PathVariable String docType, @PathVariable String docId) {
-        return service.history(DocumentType.ofPath(docType), docId);
+    public List<Map<String, Object>> history(@PathVariable String docType, @PathVariable String docId,
+                                             @RequestParam(required = false) Long before,
+                                             @RequestParam(required = false) Integer limit) {
+        return service.history(DocumentType.ofPath(docType), docId, before, limit);
     }
 
     // ---------- Запись: черновики (этап 7, решение Р5) ----------

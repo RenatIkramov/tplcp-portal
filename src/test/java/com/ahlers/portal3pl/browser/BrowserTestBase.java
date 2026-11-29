@@ -7,7 +7,6 @@ import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.ConsoleMessage;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
@@ -90,12 +89,23 @@ public abstract class BrowserTestBase extends PortalTestBase {
     /** Из них те, что сломались на сервере (500 и выше). */
     private final List<String> broken = new ArrayList<>();
 
+    /**
+     * Браузер — один на весь прогон (ускорение, 28.11.2026): прежде
+     * Chromium запускался и закрывался в каждом из 67 классов. Каждой
+     * проверке по-прежнему свой чистый контекст ({@link #openPage()}),
+     * так что куки и хранилище между проверками не переходят. Закрывается
+     * при выходе из JVM.
+     */
     @BeforeAll
-    static void startBrowser() {
+    static synchronized void startBrowser() {
+        if (browser != null && browser.isConnected()) {
+            return;
+        }
         try {
             playwright = Playwright.create();
             browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
                     .setHeadless(!Boolean.parseBoolean(System.getProperty("portal.browser.headed"))));
+            Runtime.getRuntime().addShutdownHook(new Thread(BrowserTestBase::stopBrowser, "playwright-stop"));
         } catch (RuntimeException e) {
             // Нет браузера — проверка не выполнена. Это пропуск, не успех.
             Assumptions.abort("Playwright не смог запустить Chromium: " + e.getMessage()
@@ -104,8 +114,7 @@ public abstract class BrowserTestBase extends PortalTestBase {
         }
     }
 
-    @AfterAll
-    static void stopBrowser() {
+    private static synchronized void stopBrowser() {
         if (browser != null) {
             browser.close();
             browser = null;
@@ -252,7 +261,7 @@ public abstract class BrowserTestBase extends PortalTestBase {
             String id = userId(login);
             jdbc.sql("SELECT dbo.auth_set_password(:id::uuid, :hash::text, false)")
                     .param("id", id)
-                    .param("hash", passwordEncoder.encode(password))
+                    .param("hash", hashOf(password))
                     .query()
                     .listOfRows();
         });

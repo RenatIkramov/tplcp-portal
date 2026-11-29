@@ -53,7 +53,7 @@ public class StockSyncService {
 
     /** «Сверить сейчас» — кнопка администратора. */
     public Map<String, Object> runNow(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.integration");
         if (targets().isEmpty()) {
             throw Fail.conflict("error.stock_sync.no_targets");
         }
@@ -113,7 +113,7 @@ public class StockSyncService {
     }
 
     public List<Map<String, Object>> log(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.integration");
         return SqlRows.toCamelCase(jdbc.sql("""
                 SELECT sync_run_id::text AS sync_run_id, started_at, finished_at, trigger_source,
                        depositor_code, depositor_name, warehouse_id, status_code, status_name,
@@ -123,7 +123,7 @@ public class StockSyncService {
     }
 
     public List<Map<String, Object>> diff(PortalUser actor, String runId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.integration");
         return SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_stock_sync_diff(:id::uuid)")
                 .param("id", runId).query().listOfRows());
     }

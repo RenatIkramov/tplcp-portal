@@ -38,9 +38,12 @@ class EnumValuesTabTest extends BrowserTestBase {
     @Test
     void valueIsCreatedTranslatedAndDeletedInTheWindow() {
         openOrderTypes();
-        assertEquals(singleValue("SELECT count(*)::text FROM dbo.enum_registry"),
+        // кроме тех, что ведут на своём экране: роли — «Роли» (V161)
+        assertEquals(singleValue("SELECT count(*)::text FROM dbo.enum_registry WHERE NOT own_screen"),
                 String.valueOf(page.querySelectorAll("#enumValuesList [data-enum-key]").size()),
                 "слева — все перечисления реестра");
+        assertEquals(0, page.querySelectorAll("#enumValuesList [data-enum-key='enum_user_role']").size(),
+                "роли остались в «Перечислениях»");
 
         page.click("#enumValuesAdd");
         page.waitForSelector("#enumValueOverlay.active");

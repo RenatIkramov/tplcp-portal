@@ -1,8 +1,10 @@
 package com.ahlers.portal3pl.lists;
 
 import com.ahlers.portal3pl.auth.PortalUser;
+import com.ahlers.portal3pl.columns.PackagingColumns;
 import com.ahlers.portal3pl.common.Fail;
 import com.ahlers.portal3pl.common.SqlRows;
+import com.ahlers.portal3pl.config.CurrentUser;
 import com.ahlers.portal3pl.i18n.LocaleService;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
@@ -43,10 +45,13 @@ public class ListFilters {
 
     private final JdbcClient jdbc;
     private final LocaleService locales;
+    private final CurrentUser currentUser;
 
-    public ListFilters(JdbcClient jdbc, LocaleService locales) {
+    public ListFilters(JdbcClient jdbc, LocaleService locales,
+                       CurrentUser currentUser) {
         this.jdbc = jdbc;
         this.locales = locales;
+        this.currentUser = currentUser;
     }
 
     /**
@@ -195,13 +200,14 @@ public class ListFilters {
     /* ----------------------------- внутреннее ----------------------------- */
 
     private List<Map<String, Object>> available(PortalUser user, ListKind kind) {
-        return SqlRows.toCamelCase(jdbc
+        // без упаковок у клиента (V157) по их колонкам не отбирают
+        return PackagingColumns.drop(SqlRows.toCamelCase(jdbc
                 .sql("SELECT * FROM dbo.table_filters(:user::uuid, :locale::text, :table::text)")
                 .param("user", user.userId())
                 .param("locale", locales.localeOf(user.login()))
                 .param("table", kind.tableKey())
                 .query()
-                .listOfRows());
+                .listOfRows()), currentUser.packagingsEnabled());
     }
 
     /**

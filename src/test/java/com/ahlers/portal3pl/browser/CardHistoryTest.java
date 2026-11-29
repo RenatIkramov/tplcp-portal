@@ -84,8 +84,8 @@ class CardHistoryTest extends BrowserTestBase {
         PortalUser client = authService.authenticate(USER, USER_PASSWORD);
         signInAs(USER, DEPOSITOR);
         try {
-            expectRejection(403, () -> audit.history(client, "app_user", userId(USER)));
-            expectRejection(404, () -> audit.history(client, "audit_log", "1"));
+            expectRejection(403, () -> audit.history(client, "app_user", userId(USER), null, null));
+            expectRejection(404, () -> audit.history(client, "audit_log", "1", null, null));
         } finally {
             com.ahlers.portal3pl.config.DepositorContext.clear();
         }

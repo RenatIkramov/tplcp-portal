@@ -69,7 +69,7 @@ DECLARE
   v_table text;
   v_order text[] := ARRAY[
     'operator', 'depositor', 'warehouse', 'depositor_settings',
-    'app_user', 'user_settings', 'user_depositor_access', 'user_warehouse_access',
+    'app_user', 'user_depositor_access', 'user_warehouse_access',
     'supplier', 'consignee', 'delivery_point',
     'sku', 'product_packaging',
     'receipts', 'receipt_details', 'orders', 'order_details',

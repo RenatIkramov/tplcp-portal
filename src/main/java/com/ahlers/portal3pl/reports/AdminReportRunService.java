@@ -43,7 +43,7 @@ public class AdminReportRunService {
     @Transactional(readOnly = true)
     public String page(PortalUser admin, UUID depositorId, UUID reportId, String status,
                        LocalDate from, LocalDate to, int page, int pageSize) {
-        users.requireAdmin(admin);
+        users.require(admin, "admin.reports");
         return jdbc.sql("""
                         SELECT dbo.admin_report_runs(:dep, :report, :status::text, :from::date, :to::date,
                                                      :page, :size)::text
@@ -61,7 +61,7 @@ public class AdminReportRunService {
     /** Статусы запуска — для отбора, на языке читающего. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> statuses(PortalUser admin) {
-        users.requireAdmin(admin);
+        users.require(admin, "admin.reports");
         return SqlRows.toCamelCase(jdbc.sql("""
                         SELECT code, dbo.enum_name('enum_report_run_status', id::text, name) AS name
                           FROM dbo.enum_report_run_status ORDER BY id
@@ -71,7 +71,7 @@ public class AdminReportRunService {
     /** Файл готового отчёта любого клиента — из хранилища портала. */
     @Transactional(readOnly = true)
     public WmsGateway.ReportFile file(PortalUser admin, UUID runId) {
-        users.requireAdmin(admin);
+        users.require(admin, "admin.reports");
         Map<String, Object> run = jdbc.sql("SELECT * FROM dbo.admin_report_run_file(:id)")
                 .param("id", runId).query().listOfRows().stream().findFirst()
                 .orElseThrow(() -> Fail.notFound("error.report_run.not_found"));

@@ -44,7 +44,7 @@
   /** Группы и их состав; порядок списка — порядок на экране. */
   const GROUPS = [
     {id: 'directories', labelKey: 'admin.button.shared_directories',
-     subs: ['operator', 'warehousesDir', 'users', 'depositorsDir', 'languages']},
+     subs: ['operator', 'warehousesDir', 'users', 'roles', 'depositorsDir', 'languages']},
     // Все перечисления — одной вкладкой (V95): единицы, типы заказов
     // и поступлений переехали сюда из «Общих справочников».
     {id: 'enumValues', labelKey: 'admin.button.enums',
@@ -74,6 +74,7 @@
     'operator':         'admin.title.operator_organization',
     'warehousesDir':    'references.button.warehouses',
     'users':            'references.button.users',
+    'roles':            'admin.button.roles',
     'depositorsDir':    'references.button.depositors',
     'languages':        'references.button.languages',
     'audit':            'admin.button.audit_log',
@@ -96,9 +97,24 @@
 
   const paneExists = sub => !!document.getElementById('admin-sub-' + sub);
 
+  /**
+   * Право роли на вкладку (V161): вкладка видна, только если оно есть.
+   * Прежде весь раздел был открыт одной роли «администратор».
+   */
+  const SUB_PERMISSION = {
+    operator: 'admin.directories', warehousesDir: 'admin.directories', depositorsDir: 'admin.directories',
+    languages: 'admin.directories', users: 'admin.users', roles: 'admin.roles',
+    enumValues: 'admin.enums', uitexts: 'admin.texts',
+    audit: 'admin.logs', integration: 'admin.logs', excel: 'admin.logs',
+    'reports-config': 'admin.reports', 'reports-runs': 'admin.reports',
+    wms: 'admin.integration'
+  };
+  /** @param {string} sub */
+  const allowed = sub => PORTAL.can(SUB_PERMISSION[/** @type {keyof typeof SUB_PERMISSION} */ (sub)] || '');
+
   const groupOf = sub => GROUPS.find(g => g.subs.indexOf(sub) >= 0) || null;
 
-  const available = group => group.subs.filter(paneExists);
+  const available = group => group.subs.filter(sub => paneExists(sub) && allowed(sub));
 
   const visibleGroups = () => GROUPS.filter(g => available(g).length > 0);
 

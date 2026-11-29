@@ -26,7 +26,8 @@
     tab: 'sections',          // sections | fields | labels
     object: 'sku',            // объект на вкладке полей
     group: null,              // подвкладка карточки товара
-    settings: {hideTransfersTab: false, priceInReceipts: false, priceInOrders: false, kitsEnabled: true},
+    settings: {hideTransfersTab: false, priceInReceipts: false, priceInOrders: false, kitsEnabled: true,
+               packagingsEnabled: false},
     columns: [],              // строки admin_depositor_columns по ВСЕМ таблицам
     // Правки до сохранения. Ключ — «таблица.колонка»: одно имя колонки
     // живёт в разных таблицах («вес» есть и в заказе, и в его строке),
@@ -77,6 +78,14 @@
       + esc(T_('admin.label.kits_enabled')) + '</label>'
       + '  <div class="hint" style="margin:8px 0 0;">'
       + esc(T_('admin.hint.kits_enabled')) + '</div>'
+      // Упаковки (V157): выключены — экранов упаковок у клиента нет
+      + '  <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;'
+      + 'margin-top:14px;padding-top:12px;border-top:1px solid var(--line);">'
+      + '    <input type="checkbox" id="depVisPackagings"'
+      + (state.settings.packagingsEnabled === true ? ' checked' : '') + '> '
+      + esc(T_('admin.label.packagings_enabled')) + '</label>'
+      + '  <div class="hint" style="margin:8px 0 0;">'
+      + esc(T_('admin.hint.packagings_enabled')) + '</div>'
       + '</div>'
       // Окно ввода строки (V61): нужны ли клиенту цена и сумма. Настройка
       // отдельная по типу документа — цена бывает осмысленна в поступлении
@@ -374,6 +383,8 @@
     if (priceOrders) state.settings.priceInOrders = priceOrders.checked;
     const kits = /** @type {HTMLInputElement | null} */ (el.querySelector('#depVisKits'));
     if (kits) state.settings.kitsEnabled = kits.checked;
+    const packagings = /** @type {HTMLInputElement | null} */ (el.querySelector('#depVisPackagings'));
+    if (packagings) state.settings.packagingsEnabled = packagings.checked;
   }
 
   async function send(){
@@ -386,7 +397,8 @@
         {hideTransfersTab: state.settings.hideTransfersTab,
          priceInReceipts: state.settings.priceInReceipts,
          priceInOrders: state.settings.priceInOrders,
-         kitsEnabled: state.settings.kitsEnabled !== false});
+         kitsEnabled: state.settings.kitsEnabled !== false,
+         packagingsEnabled: state.settings.packagingsEnabled === true});
 
       // Поля — только изменённые: каждая строка отдельным запросом,
       // потому что база заводит запись лишь при отличии от портальной
@@ -469,7 +481,8 @@
       PORTAL.fieldLabels ? PORTAL.fieldLabels.load(depositorId) : Promise.resolve()
     ]);
     state.depositorId = depositorId;
-    state.settings = prefs || {hideTransfersTab: false, priceInReceipts: false, priceInOrders: false, kitsEnabled: true};
+    state.settings = prefs || {hideTransfersTab: false, priceInReceipts: false, priceInOrders: false, kitsEnabled: true,
+                               packagingsEnabled: false};
     state.columns = columnList || [];
     state.draft = {};
     state.defaults = {};

@@ -12,6 +12,12 @@
 
   Срок хранения — настройка здесь же: сколько месяцев держать журнал;
   старше удаляется раз в сутки и сразу после смены срока.
+
+  Разделы журнала (V160) — под ним, свёрнутым блоком «Что журналировать
+  и сколько хранить»: у раздела «журналировать» и свой срок (пустой —
+  общий), рядом — сколько записей и места он занимает. Три раздела
+  (пользователи и доступы, неудачные входы, настройки портала) выключить
+  нельзя — галочка серая, запрет держит сервер.
 */
 (function(){
   'use strict';
@@ -52,7 +58,9 @@
     page: 1, pageSize: 50, total: 0,
     /** @type {any[]} */ rows: [],
     filter: emptyFilter(),
-    /** @type {Record<string, boolean>} */ open: {}
+    /** @type {Record<string, boolean>} */ open: {},
+    /** общий срок хранения — подсказка у пустого срока раздела */
+    /** @type {number | null} */ generalMonths: null
   };
 
   const field = id => /** @type {HTMLInputElement | HTMLSelectElement | null} */ (document.getElementById(id));
@@ -115,6 +123,11 @@
       + '</div></div>'
       + '<div class="hint" style="margin:0 0 12px;font-size:13px;color:var(--muted);">'
       + esc(T_('audit.hint.audit_log')) + '</div>'
+      + '<details class="history-details" id="auditSections" style="margin:0 0 14px;">'
+      + '<summary>' + esc(T_('audit.title.sections')) + '</summary>'
+      + '<div class="hint" style="margin:10px 0;font-size:13px;color:var(--muted);">'
+      + esc(T_('audit.hint.sections')) + '</div>'
+      + '<div id="auditSectionsBody"></div></details>'
       + '<div class="filters">'
       + select('auditDepositor', 'admin.column.depositor')
       + select('auditActor', 'admin.column.user')
@@ -166,6 +179,10 @@
     };
     const save = byId('auditRetentionSave');
     if (save) save.onclick = saveRetention;
+    const sections = byId('auditSections');
+    if (sections) sections.addEventListener('toggle', () => {
+      if (/** @type {HTMLDetailsElement} */ (sections).open) loadSections();
+    });
     const body = byId('auditBody');
     if (body) body.addEventListener('click', e => {
       const link = /** @type {HTMLElement} */ (e.target).closest('.audit-more');
@@ -217,6 +234,7 @@
       }
       const months = field('auditRetention');
       if (months) months.value = String(settings.retentionMonths);
+      state.generalMonths = settings.retentionMonths;
     } catch (e){
       say(messageOf(e));
     }
@@ -231,6 +249,74 @@
       load();
     } catch (e){
       say(messageOf(e));
+    }
+  }
+
+  /* ================= Разделы журнала (V160) ================= */
+
+  async function loadSections(){
+    const host = document.getElementById('auditSectionsBody');
+    if (!host) return;
+    host.innerHTML = '<div class="hint">' + esc(T_('stock.text.loading_data')) + '</div>';
+    try {
+      renderSections(await PORTAL.fetchJson('/api/admin/audit/sections'));
+    } catch (e){
+      host.innerHTML = '<div class="hint">' + esc(messageOf(e)) + '</div>';
+    }
+  }
+
+  /** @param {number} bytes */
+  const sizeText = bytes => T_('audit.text.size_mb', {mb: (bytes / 1048576).toFixed(1)});
+
+  /** @param {any[]} rows */
+  function renderSections(rows){
+    const host = document.getElementById('auditSectionsBody');
+    if (!host) return;
+    const general = state.generalMonths == null ? '' : String(state.generalMonths);
+    host.innerHTML = '<div class="table-card"><table id="auditSectionsTable"><thead><tr>'
+      + '<th>' + esc(T_('audit.column.section')) + '</th>'
+      + '<th>' + esc(T_('audit.column.enabled')) + '</th>'
+      + '<th>' + esc(T_('audit.column.retention')) + '</th>'
+      + '<th class="num">' + esc(T_('audit.column.events')) + '</th>'
+      + '<th class="num">' + esc(T_('audit.column.size')) + '</th>'
+      + '</tr></thead><tbody>'
+      + rows.map(r => '<tr data-section="' + esc(r.sectionCode) + '">'
+          + '<td>' + esc(T_(r.textKey)) + '</td>'
+          + '<td><input type="checkbox" class="audit-section-on"' + (r.isEnabled ? ' checked' : '')
+          + (r.isLocked ? ' disabled title="' + esc(T_('audit.hint.section_locked')) + '"' : '') + '></td>'
+          + '<td><input type="number" class="audit-section-months kv-input-editable" min="1" max="120"'
+          + ' style="width:110px;padding:4px 6px;border:1px solid var(--line);border-radius:6px;"'
+          + ' value="' + esc(r.retentionMonths == null ? '' : String(r.retentionMonths)) + '"'
+          + ' placeholder="' + esc(T_('audit.placeholder.retention_general', {months: general})) + '"></td>'
+          + '<td class="num">' + esc(String(r.events)) + '</td>'
+          + '<td class="num">' + esc(sizeText(Number(r.sizeBytes) || 0)) + '</td>'
+          + '</tr>').join('')
+      + '</tbody></table></div>';
+    host.querySelectorAll('tr[data-section]').forEach(tr => {
+      const code = tr.getAttribute('data-section') || '';
+      const on = /** @type {HTMLInputElement} */ (tr.querySelector('.audit-section-on'));
+      const months = /** @type {HTMLInputElement} */ (tr.querySelector('.audit-section-months'));
+      const save = () => saveSection(code, on.checked, months.value.trim() === '' ? null : Number(months.value));
+      on.onchange = save;
+      // сохранение по уходу из поля, как в «Текстах интерфейса»
+      months.onchange = save;
+    });
+  }
+
+  /**
+   * @param {string} code
+   * @param {boolean} enabled
+   * @param {number | null} months
+   */
+  async function saveSection(code, enabled, months){
+    try {
+      const rows = await PORTAL.api('PUT', '/api/admin/audit/sections/' + encodeURIComponent(code),
+          {enabled: enabled, retentionMonths: months});
+      renderSections(rows);
+      say(T_('audit.message.section_saved'));
+    } catch (e){
+      say(messageOf(e));
+      loadSections();   // показать, что на самом деле сохранено
     }
   }
 

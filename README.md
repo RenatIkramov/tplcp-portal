@@ -11,7 +11,7 @@ B2B self-service портал 3PL-оператора. Бэкенд на Spring B
 | `src/main/resources/application.yml`  | подключение к базе, Flyway — свой у каждой машины, в git не идёт (`.gitignore`) |
 | `application.example.yml`             | образец `application.yml` без паролей — скопировать и вписать свои |
 | `src/main/resources/application-prod.yml` | рабочий портал (профиль `prod`), без паролей     |
-| `src/main/resources/db/migration/`    | миграции базы (Flyway), V1…V155                      |
+| `src/main/resources/db/migration/`    | миграции базы (Flyway), V1…V166                      |
 | `src/main/resources/static/`          | фронтенд: `index.html`, `css/`, `js/`                |
 | `src/main/types/portal.d.ts`          | типы для проверки JavaScript (`tsc`, `tsconfig.json`) |
 | `src/test/java/com/ahlers/portal3pl/` | тесты, в том числе браузерные (`browser/`)           |
@@ -118,9 +118,15 @@ ALTER ROLE portal_owner LOGIN PASSWORD '…';
 ## Проверки
 
 ```
-mvn clean test                          все
-mvn test -DexcludedGroups=browser       без браузерных
+mvn clean test              все (перед коммитом)
+mvn clean test -Pfast       без браузерных — после мелкой правки
+mvn clean test -Pbrowser    только браузерные
+mvn test -Dtest=RoleTest    один класс (через запятую — несколько)
 ```
+
+Быстрый набор примерно вдвое быстрее полного: браузерные проверки —
+пятая часть всех, но идут дольше. Браузер запускается
+один раз на весь прогон, каждой проверке — свой чистый контекст.
 
 Проверки работают против **локальной базы** и убирают за собой
 созданные строки. Учётки и доступы они готовят владельцем схемы

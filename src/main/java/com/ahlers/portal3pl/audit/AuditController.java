@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,6 +23,8 @@ import java.util.Map;
  *   GET /api/admin/audit/actors
  *   GET /api/admin/audit/settings          {retentionMonths}
  *   PUT /api/admin/audit/settings          {retentionMonths}
+ *   GET /api/admin/audit/sections          разделы журнала (V160)
+ *   PUT /api/admin/audit/sections/{code}   {enabled, retentionMonths} — null у срока: общий
  * </pre>
  */
 @RestController
@@ -65,5 +68,19 @@ public class AuditController {
     @PutMapping("/settings")
     public Map<String, Object> saveSettings(@RequestBody Settings body, HttpServletRequest request) {
         return audit.saveSettings(session.requireUser(request), body.retentionMonths());
+    }
+
+    @GetMapping("/sections")
+    public List<Map<String, Object>> sections(HttpServletRequest request) {
+        return audit.sections(session.requireUser(request));
+    }
+
+    public record Section(Boolean enabled, Integer retentionMonths) {
+    }
+
+    @PutMapping("/sections/{code}")
+    public List<Map<String, Object>> saveSection(@PathVariable String code, @RequestBody Section body,
+                                                 HttpServletRequest request) {
+        return audit.saveSection(session.requireUser(request), code, body.enabled(), body.retentionMonths());
     }
 }

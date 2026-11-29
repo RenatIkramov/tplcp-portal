@@ -79,7 +79,7 @@ public class ReportCatalogService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> options(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.requireAny(actor, "admin.reports", "admin.directories");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("places", jdbc.sql("""
                         SELECT code, dbo.enum_name('enum_report_place', id::text, name) AS name
@@ -101,7 +101,7 @@ public class ReportCatalogService {
     /** Весь каталог: строка на отчёт, с местом, числом параметров и клиентов. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> list(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         return SqlRows.toCamelCase(jdbc.sql("""
                         SELECT r.report_id::text, r.wms_code, r.name AS base_name,
                                dbo.report_name(r.report_id, r.name) AS name,
@@ -118,19 +118,19 @@ public class ReportCatalogService {
     /** Карточка отчёта: шапка, переводы, параметры с переводами. */
     @Transactional(readOnly = true)
     public Map<String, Object> card(PortalUser actor, String reportId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         return cardOf(reportId);
     }
 
     @Transactional
     public Map<String, Object> create(PortalUser actor, Report report) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         return cardOf(save(null, report));
     }
 
     @Transactional
     public Map<String, Object> update(PortalUser actor, String reportId, Report report) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         requireReport(reportId);
         return cardOf(save(reportId, report));
     }
@@ -138,7 +138,7 @@ public class ReportCatalogService {
     /** Удалить можно только отчёт, не выданный ни одному клиенту; выданный — выключить. */
     @Transactional
     public void delete(PortalUser actor, String reportId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         requireReport(reportId);
         int usage = jdbc.sql("SELECT dbo.admin_report_usage(:id::uuid)").param("id", reportId)
                 .query(Integer.class).single();
@@ -285,7 +285,7 @@ public class ReportCatalogService {
 
     @Transactional(readOnly = true)
     public Map<String, Object> settings(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         int days = jdbc.sql("SELECT value::int FROM dbo.portal_setting WHERE setting_key = 'report_run_retention_days'")
                 .query(Integer.class).single();
         return Map.of("retentionDays", days);
@@ -294,7 +294,7 @@ public class ReportCatalogService {
     /** Сменить срок хранения запусков: от 1 до 365 дней; старое удаляется сразу. */
     @Transactional
     public Map<String, Object> saveSettings(PortalUser actor, Integer days) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.reports");
         if (days == null || days < RETENTION_MIN || days > RETENTION_MAX) {
             throw Fail.badRequest("error.report.retention_range", "min", RETENTION_MIN, "max", RETENTION_MAX);
         }
@@ -323,7 +323,7 @@ public class ReportCatalogService {
      */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> depositorReports(PortalUser actor, String depositorId) {
-        users.requireAdmin(actor);
+        users.requireAny(actor, "admin.reports", "admin.directories");
         requireDepositor(depositorId);
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> row : SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_depositor_reports(:dep::uuid)")
@@ -347,7 +347,7 @@ public class ReportCatalogService {
     @Transactional
     public List<Map<String, Object>> saveDepositorReports(PortalUser actor, String depositorId,
                                                           List<Assignment> rows) {
-        users.requireAdmin(actor);
+        users.requireAny(actor, "admin.reports", "admin.directories");
         requireDepositor(depositorId);
         List<Map<String, Object>> clean = new ArrayList<>();
         Set<String> seen = new HashSet<>();

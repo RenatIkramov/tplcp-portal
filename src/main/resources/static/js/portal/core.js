@@ -313,13 +313,26 @@
   /**
    * Видит ли вошедший разделы администрирования.
    *
-   * <p>Право решает сервер (AdminUserService.requireAdmin). Здесь это нужно для другого: не ходить за данными,
+   * <p>Право решает сервер (AdminUserService.require). Здесь это нужно для другого: не ходить за данными,
    * которых всё равно не дадут. Раньше экраны администрирования
    * грузились у всех, и сеанс обычного клиента начинался с девяти
    * отказов 403 — они ничего не ломали, но каждый был лишним походом
    * на сервер и строкой отказа в журнале.
    */
-  PORTAL.isAdmin = () => !!PORTAL.session && PORTAL.session.roleCode === 'admin';
+  PORTAL.isAdmin = () => !!PORTAL.session && (PORTAL.session.permissions || []).some(p => p.startsWith('admin.'));
+
+  /**
+   * Есть ли у вошедшего право роли (V161): права приходят в сеансе
+   * (/api/auth/session). Экран по ним прячет кнопки и разделы; запрет
+   * держит сервер — он проверяет права по базе на каждом запросе.
+   * «Администратор» выше — любое право группы «Администрирование»:
+   * вход в раздел; какие вкладки в нём видны — по своим правам.
+   * @param {string} permission
+   */
+  PORTAL.can = permission => !!PORTAL.session && (PORTAL.session.permissions || []).includes(permission);
+
+  /** Вид роли вошедшего (V161): depositor, warehouse или office. */
+  PORTAL.roleKind = () => (PORTAL.session && PORTAL.session.roleKind) || '';
 
   /**
    * Предложить браузеру запомнить пароль.
@@ -733,10 +746,12 @@
    */
   /** Используются ли у клиента комплекты (V155): нет ответа /api/me — да. */
   PORTAL.kitsEnabled = () => !(PORTAL.user && PORTAL.user.kitsEnabled === false);
+  /** Используются ли у клиента упаковки (V157): по умолчанию — нет. */
+  PORTAL.packagingsEnabled = () => !!(PORTAL.user && PORTAL.user.packagingsEnabled === true);
 
   let referencesSub = 'sku';
   window.showReferencesSub = function(sub){
-    if (sub === 'kits' && !PORTAL.kitsEnabled()) sub = 'sku';
+    if ((sub === 'kits' && !PORTAL.kitsEnabled()) || (sub === 'packaging' && !PORTAL.packagingsEnabled())) sub = 'sku';
     referencesSub = sub;
     /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-refsub]'))
         .forEach(b => b.classList.toggle('active', b.dataset.refsub === sub));

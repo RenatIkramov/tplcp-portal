@@ -492,13 +492,11 @@ class PackagingImportTest extends PortalTestBase {
     @Test
     void importIsRefusedWhenPackagingUploadIsDisabled() {
         product("OFF");
-        inContext("INSERT INTO dbo.user_settings (user_id, can_upload_packaging_excel)"
-                + " SELECT user_id, false FROM dbo.app_user WHERE login = '" + USER + "'"
-                + " ON CONFLICT (user_id) DO UPDATE SET can_upload_packaging_excel = false");
+        revokeFromClient("excel.packaging");
         byte[] content = file(List.of(H_SKU, H_CODE, H_COEF), List.of(row(PREFIX + "OFF", "B", "1")));
         PortalUser user = user();
         // §6.3: право проверяется на сервере. Право на товары при этом
-        // не задето — у них свой признак.
+        // не задето — у них своё право.
         expectRejection(403, () -> imports.check(user, "Упаковки.xlsx", content));
         expectRejection(403, () -> template.build(user));
     }

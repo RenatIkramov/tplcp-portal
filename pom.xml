@@ -238,6 +238,27 @@
     </dependency>
   </dependencies>
 
+  <!-- Наборы проверок (28.11.2026): полный прогон долгий, а после мелкой
+       правки хватает быстрого.
+         mvn clean test            всё (перед коммитом)
+         mvn clean test -Pfast     без браузерных — примерно вдвое быстрее
+         mvn clean test -Pbrowser  только браузерные
+       Браузерные помечены @Tag("browser") в BrowserTestBase. -->
+  <profiles>
+    <profile>
+      <id>fast</id>
+      <properties>
+        <excludedGroups>browser</excludedGroups>
+      </properties>
+    </profile>
+    <profile>
+      <id>browser</id>
+      <properties>
+        <groups>browser</groups>
+      </properties>
+    </profile>
+  </profiles>
+
   <build>
     <plugins>
       <plugin>

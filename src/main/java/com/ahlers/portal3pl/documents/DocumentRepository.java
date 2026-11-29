@@ -84,14 +84,16 @@ public class DocumentRepository {
      * поле, события — новые сверху. Слова (статусы, склады, да/нет) — на
      * языке читающего, их делает база ({@code audit_value}).
      */
-    public List<Map<String, Object>> history(DocumentType type, String docId) {
+    public List<Map<String, Object>> history(DocumentType type, String docId, Long before, Integer limit) {
         return SqlRows.toCamelCase(jdbc.sql("""
                         SELECT event_id, to_json(at) #>> '{}' AS at, actor, actor_name, action, part,
                                field, field_key, old_text, new_text
-                          FROM dbo.audit_history(:type, :docId)
+                          FROM dbo.audit_history(:type, :docId, :before::bigint, :limit::int)
                         """)
                 .param("type", type.path())
                 .param("docId", docId)
+                .param("before", before)
+                .param("limit", limit)
                 .query().listOfRows());
     }
 

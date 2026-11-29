@@ -5,8 +5,8 @@
   const PORTAL = window.PORTAL;
   if (!PORTAL) return;
 
-  const EDITOR_ROLES = ['depositor', 'manager', 'staff', 'admin'];   // сотрудник склада — тоже (решение 11.11.2026)
-  const mayEdit = () => EDITOR_ROLES.includes(PORTAL.session ? PORTAL.session.roleCode : '');
+  /** Кто ведёт справочник — право роли (V161). */
+  const mayEdit = () => PORTAL.can('dir.partners');
 
   // общие помощники — core.js (аудит A4)
   const {dash, esc, say} = window.PORTAL;

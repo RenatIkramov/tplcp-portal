@@ -5,6 +5,7 @@ import com.ahlers.portal3pl.auth.PortalUser;
 import com.ahlers.portal3pl.auth.RememberMeService;
 import com.ahlers.portal3pl.common.ActorText;
 import com.ahlers.portal3pl.common.Fail;
+import com.ahlers.portal3pl.common.MsgRef;
 import com.ahlers.portal3pl.common.SqlRows;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -37,24 +38,23 @@ public class AdminUserService {
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> users(PortalUser actor) {
-        requireAdmin(actor);
+        require(actor, "admin.users");
         return SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_users()")
                 .query()
                 .listOfRows());
     }
 
-    /** Карточка пользователя: блокировка и галочки видимости разделов (§6.3). */
-    public record Settings(
-            Boolean isActive,
-            Boolean hideBillingTab, Boolean hideServicesTab,
-            Boolean canCreateReceipts, Boolean canCreateOrders, Boolean canCreateTransfers,
-            Boolean canUploadSkuExcel, Boolean canUploadPackagingExcel,
-            Boolean canEditTransport) {
+    /**
+     * Карточка пользователя: блокировка. Личных галочек («может создавать …»,
+     * Excel, транспорт, видимость разделов) с V161 нет — человек может ровно
+     * то, что даёт его роль.
+     */
+    public record Settings(Boolean isActive) {
     }
 
     @Transactional
     public List<Map<String, Object>> save(PortalUser actor, String userId, Settings s) {
-        requireAdmin(actor);
+        require(actor, "admin.users");
         userRow(userId);     // есть ли такой — иначе 404
 
         // Администратор не может заблокировать сам себя: иначе портал
@@ -65,22 +65,9 @@ public class AdminUserService {
             throw Fail.conflict("error.user.cannot_block_self");
         }
 
-        jdbc.sql("""
-                        SELECT dbo.admin_save_user(:id::uuid, :active,
-                               :hideBilling, :hideServices,
-                               :createReceipts, :createOrders, :createTransfers,
-                               :uploadSku, :uploadPackaging, :editTransport)
-                        """)
+        jdbc.sql("SELECT dbo.admin_save_user(:id::uuid, :active)")
                 .param("id", userId)
                 .param("active", orDefault(s.isActive(), true))
-                .param("hideBilling", orDefault(s.hideBillingTab(), false))
-                .param("hideServices", orDefault(s.hideServicesTab(), false))
-                .param("createReceipts", orDefault(s.canCreateReceipts(), true))
-                .param("createOrders", orDefault(s.canCreateOrders(), true))
-                .param("createTransfers", orDefault(s.canCreateTransfers(), true))
-                .param("uploadSku", orDefault(s.canUploadSkuExcel(), true))
-                .param("uploadPackaging", orDefault(s.canUploadPackagingExcel(), true))
-                .param("editTransport", orDefault(s.canEditTransport(), true))
                 .query()
                 .listOfRows();
 
@@ -120,7 +107,18 @@ public class AdminUserService {
     /** Создание пользователя. Возвращает временный пароль, чтобы его передать человеку. */
     @Transactional
     public Map<String, Object> create(PortalUser actor, Profile p, String password) {
-        requireAdmin(actor);
+        require(actor, "admin.users");
+        return createAfterCheck(p, password);
+    }
+
+    /**
+     * Заведение без проверки права — её делает тот, кто зовёт: администратор
+     * ({@link #create}) или «Пользователи» в кабинете (V163, {@code
+     * team.TeamService}: роль, клиент и склады — только из своего круга).
+     * Анкета, логин, роль и «ровно одна организация» проверяются здесь.
+     */
+    @Transactional
+    public Map<String, Object> createAfterCheck(Profile p, String password) {
         String login = requireText(p.login(), "error.user.login_required");
         requireLoginFree(login, null);
         requireText(p.fullName(), "error.user.full_name_required");
@@ -159,7 +157,7 @@ public class AdminUserService {
     /** Правка анкеты, роли, логина и доступов к поклажедателям. */
     @Transactional
     public List<Map<String, Object>> saveProfile(PortalUser actor, String userId, Profile p) {
-        requireAdmin(actor);
+        require(actor, "admin.users");
         Map<String, Object> currentRow = userRow(userId);
         requireText(p.fullName(), "error.user.full_name_required");
         requireRoleExists(p.roleCode());
@@ -201,7 +199,7 @@ public class AdminUserService {
     /** Поклажедатели, выданные пользователю — для галочек в карточке. */
     @Transactional(readOnly = true)
     public List<String> depositorsOfUser(PortalUser actor, String userId) {
-        requireAdmin(actor);
+        require(actor, "admin.users");
         return jdbc.sql("SELECT depositor_id::text FROM dbo.admin_user_depositors(:id::uuid)")
                 .param("id", userId)
                 .query(String.class)
@@ -211,16 +209,36 @@ public class AdminUserService {
     /** Все поклажедатели и все роли — списки для карточки. */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> depositors(PortalUser actor) {
-        requireAdmin(actor);
+        requireAny(actor, "admin.users", "admin.directories");
         return SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_depositors()")
                 .query().listOfRows());
     }
 
     @Transactional(readOnly = true)
     public List<Map<String, Object>> roles(PortalUser actor) {
-        requireAdmin(actor);
-        return SqlRows.toCamelCase(jdbc.sql("SELECT * FROM dbo.admin_roles()")
-                .query().listOfRows());
+        requireAny(actor, "admin.users", "admin.roles");
+        return roleRows();
+    }
+
+    /**
+     * Роли с правами списком строк. Массив из базы ({@code java.sql.Array})
+     * в ответ отдавать нельзя: JSON уходил бы в соединение и падал
+     * на глубине вложенности — поэтому сразу в список.
+     */
+    List<Map<String, Object>> roleRows() {
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        for (Map<String, Object> r : jdbc.sql("SELECT * FROM dbo.admin_roles()").query().listOfRows()) {
+            Map<String, Object> row = new java.util.LinkedHashMap<>(r);
+            if (row.get("permissions") instanceof java.sql.Array a) {
+                try {
+                    row.put("permissions", List.of((String[]) a.getArray()));
+                } catch (java.sql.SQLException e) {
+                    throw new IllegalStateException(e);
+                }
+            }
+            rows.add(row);
+        }
+        return SqlRows.toCamelCase(rows);
     }
 
     /**
@@ -260,7 +278,7 @@ public class AdminUserService {
                     .query()
                     .listOfRows();
         }
-        if ("depositor".equals(p.roleCode())) {
+        if ("depositor".equals(roleKind(p.roleCode()))) {
             int count = jdbc.sql("SELECT dbo.admin_user_depositor_count(:id::uuid)")
                     .param("id", userId)
                     .query(Integer.class)
@@ -309,7 +327,7 @@ public class AdminUserService {
     /** Администратор задаёт пользователю новый пароль (§6.2). */
     @Transactional
     public void setPassword(PortalUser actor, String userId, String newPassword) {
-        requireAdmin(actor);
+        require(actor, "admin.users");
         Map<String, Object> target = userRow(userId);
         passwords.setByAdmin(userId, (String) target.get("login"), newPassword);
     }
@@ -324,16 +342,58 @@ public class AdminUserService {
                 .orElseThrow(() -> Fail.notFound("error.user.not_found"));
     }
 
-    /** Та же проверка для соседних экранов администрирования (доступы). */
-    public void requireAdmin(PortalUser actor) {
-        String role = jdbc.sql("SELECT dbo.auth_role_by_login(:login::text)")
+    /** Вид роли (V161): depositor, warehouse или office. */
+    private String roleKind(String roleCode) {
+        return jdbc.sql("SELECT role_kind FROM dbo.enum_user_role WHERE code = :c")
+                .param("c", roleCode == null ? "" : roleCode)
+                .query(String.class).optional().orElse("");
+    }
+
+    /**
+     * Есть ли у человека право (V161) — по его роли в базе, а не по
+     * сессии: роль или её права могли поменять уже после входа.
+     */
+    public boolean has(PortalUser actor, String permission) {
+        return Boolean.TRUE.equals(jdbc.sql("SELECT dbo.user_has_permission(:login::text, :perm::text)")
                 .param("login", actor.login())
-                .query(String.class)
-                .optional()
-                .orElse("");
-        if (!"admin".equals(role)) {
-            throw Fail.forbidden("error.access.admin_only");
+                .param("perm", permission)
+                .query(Boolean.class)
+                .single());
+    }
+
+    /** Право обязательно: нет — 403 с названием права на языке человека. */
+    public void require(PortalUser actor, String permission) {
+        if (!has(actor, permission)) {
+            throw Fail.forbidden("error.access.permission", "perm", MsgRef.of("perm." + permission));
         }
+    }
+
+    /** Хватает любого из прав: например, список поклажедателей нужен и карточке пользователя, и справочнику. */
+    public void requireAny(PortalUser actor, String... permissions) {
+        for (String permission : permissions) {
+            if (has(actor, permission)) {
+                return;
+            }
+        }
+        throw Fail.forbidden("error.access.permission", "perm", MsgRef.of("perm." + permissions[0]));
+    }
+
+    /**
+     * Вход в администрирование (адреса {@code /api/admin/**}, {@link
+     * com.ahlers.portal3pl.config.AdminGuard}): хотя бы одно право группы
+     * «Администрирование». Какое именно нужно — проверяет каждый метод.
+     */
+    public void requireAnyAdmin(PortalUser actor) {
+        String[] perms = jdbc.sql("SELECT dbo.user_permissions(:login::text)")
+                .param("login", actor.login())
+                .query((rs, n) -> (String[]) rs.getArray(1).getArray())
+                .single();
+        for (String perm : perms) {
+            if (perm.startsWith("admin.")) {
+                return;
+            }
+        }
+        throw Fail.forbidden("error.access.admin_only");
     }
 
     private static boolean orDefault(Boolean value, boolean fallback) {

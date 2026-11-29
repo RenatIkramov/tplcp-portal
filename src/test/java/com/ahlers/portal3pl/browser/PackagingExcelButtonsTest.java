@@ -77,13 +77,7 @@ class PackagingExcelButtonsTest extends BrowserTestBase {
 
     @Test
     void uploadButtonFollowsItsOwnRight() {
-        jdbc.sql("""
-                        INSERT INTO dbo.user_settings (user_id, can_upload_packaging_excel)
-                        SELECT user_id, false FROM dbo.app_user WHERE login = :login
-                        ON CONFLICT (user_id) DO UPDATE SET can_upload_packaging_excel = false
-                        """)
-                .param("login", USER)
-                .update();
+        revokeFromClient("excel.packaging");
 
         openPackaging();
 

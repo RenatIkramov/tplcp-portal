@@ -156,26 +156,21 @@ class PasswordTest extends PortalTestBase {
                 "у менеджера в зоне два поклажедателя");
     }
 
+    /**
+     * Личных галочек в карточке человека больше нет (V161): что он может —
+     * решает роль. Карточка сохраняет только «активна», список людей
+     * несёт вид роли, а не галочки.
+     */
     @Test
-    void visibilitySettingsSaved() {
+    void userCardKeepsOnlyActivity() {
         PortalUser admin = portalAdmin();
         String id = userId(USER);
-
-        // «Показать раздел перемещения» в карточке человека больше нет:
-        // с V35 это настройка поклажедателя (см. ColumnDirectoryTest).
-        admins.save(admin, id, new AdminUserService.Settings(
-                true, true, false, true, true, false, true, true, false));
+        admins.save(admin, id, new AdminUserService.Settings(true));
         Map<String, Object> after = row(admins.users(admin), USER);
-        assertEquals(true, after.get("hideBillingTab"));
-        assertEquals(false, after.get("canCreateTransfers"));
-        assertEquals(false, after.get("canEditTransport"));
-
-        // возвращаем как было, чтобы не ломать остальные тесты
-        admins.save(admin, id, new AdminUserService.Settings(
-                true, false, false, true, true, true, true, true, true));
-        Map<String, Object> restored = row(admins.users(admin), USER);
-        assertEquals(false, restored.get("hideBillingTab"));
-        assertEquals(true, restored.get("canEditTransport"));
+        assertEquals(true, after.get("isActive"));
+        assertEquals("depositor", after.get("roleKind"));
+        assertFalse(after.containsKey("hideBillingTab"), "личная галочка вернулась в список людей");
+        assertFalse(after.containsKey("canCreateOrders"), "личная галочка вернулась в список людей");
     }
 
     /** Администратор не может заблокировать себя — иначе портал без администратора. */
@@ -183,8 +178,7 @@ class PasswordTest extends PortalTestBase {
     void cannotBlockYourself() {
         PortalUser admin = portalAdmin();
         String ownId = userId(ADMIN);
-        expectRejection(409, () -> admins.save(admin, ownId, new AdminUserService.Settings(
-                false, false, false, true, true, true, true, true, true)));
+        expectRejection(409, () -> admins.save(admin, ownId, new AdminUserService.Settings(false)));
     }
 
     private Map<String, Object> row(List<Map<String, Object>> items, String login) {

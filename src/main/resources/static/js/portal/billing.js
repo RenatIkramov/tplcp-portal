@@ -17,9 +17,9 @@
   /**
    * Раскладывает блоки экрана по вкладкам.
    *
-   * Опознаём блоки по tbody, который наполняет прототип: у самих
-   * section-title и table-card идентификаторов нет, а переименовать их
-   * значило бы править разметку в двух местах.
+   * Опознаём блоки по tbody, который наполняют данными catalog.js
+   * (тарифы, счета) и reports.js (отчёты): у самих section-title
+   * и table-card идентификаторов нет.
    */
   function spread(){
     const view = document.getElementById('view-billing');
@@ -59,7 +59,7 @@
     });
 
     groups.forEach(grp => {
-      // первый блок — это шапка экрана с кнопкой экспорта, она не таблица
+      // первый блок — это шапка экрана, она не таблица
       if (grp.nodes[0] === screenTitle) return;
       const target = ownerOf[grp.table];
       if (!target) return;
@@ -71,13 +71,6 @@
     bar.id = 'billingTabs';
     view.appendChild(bar);
     TABS.forEach(tab => view.appendChild(bars[tab.id]));
-
-    // Кнопка «Экспортировать в Excel» выгружает тарифы и услуги —
-    // на других вкладках она сбивала бы с толку, поэтому переезжает
-    // вместе с ними.
-    const exportBtn = screenTitle
-      && screenTitle.querySelector('.actions');
-    if (exportBtn) bars.services.insertBefore(exportBtn, bars.services.firstChild);
 
     draw();
   }

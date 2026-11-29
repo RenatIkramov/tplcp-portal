@@ -46,23 +46,31 @@ public class DepositorSettingsService {
     public record Settings(Boolean hideTransfersTab,
                            Boolean priceInReceipts,
                            Boolean priceInOrders,
-                           Boolean kitsEnabled) {
+                           Boolean kitsEnabled,
+                           Boolean packagingsEnabled) {
 
-        /** Без галочки комплектов (V155): она тогда не меняется. */
+        /** Без галочек комплектов (V155) и упаковок (V157): они тогда не меняются. */
         public Settings(Boolean hideTransfersTab, Boolean priceInReceipts, Boolean priceInOrders) {
-            this(hideTransfersTab, priceInReceipts, priceInOrders, null);
+            this(hideTransfersTab, priceInReceipts, priceInOrders, null, null);
+        }
+
+        /** Без галочки упаковок (V157): она тогда не меняется. */
+        public Settings(Boolean hideTransfersTab, Boolean priceInReceipts, Boolean priceInOrders,
+                        Boolean kitsEnabled) {
+            this(hideTransfersTab, priceInReceipts, priceInOrders, kitsEnabled, null);
         }
     }
 
     @Transactional(readOnly = true)
     public Map<String, Object> settings(PortalUser actor, String depositorId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         requireDepositor(depositorId);
         Map<String, Object> stored = jdbc.sql("""
                         SELECT hide_transfers_tab AS "hideTransfersTab",
                                price_in_receipts  AS "priceInReceipts",
                                price_in_orders    AS "priceInOrders",
-                               kits_enabled       AS "kitsEnabled"
+                               kits_enabled       AS "kitsEnabled",
+                               packagings_enabled AS "packagingsEnabled"
                         FROM dbo.depositor_settings_of(:dep::uuid)
                         """)
                 .param("dep", depositorId)
@@ -78,12 +86,13 @@ public class DepositorSettingsService {
         out.put("priceInReceipts", Boolean.TRUE.equals(stored.get("priceInReceipts")));
         out.put("priceInOrders", Boolean.TRUE.equals(stored.get("priceInOrders")));
         out.put("kitsEnabled", !Boolean.FALSE.equals(stored.get("kitsEnabled")));
+        out.put("packagingsEnabled", Boolean.TRUE.equals(stored.get("packagingsEnabled")));
         return out;
     }
 
     @Transactional
     public Map<String, Object> save(PortalUser actor, String depositorId, Settings s) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.directories");
         requireDepositor(depositorId);
         jdbc.sql("""
                         SELECT dbo.admin_save_depositor_settings(:dep::uuid,
@@ -102,6 +111,14 @@ public class DepositorSettingsService {
             jdbc.sql("SELECT dbo.admin_save_depositor_kits(:dep::uuid, :on)")
                     .param("dep", depositorId)
                     .param("on", s.kitsEnabled())
+                    .query()
+                    .listOfRows();
+        }
+        // «Используются упаковки» (V157): не прислана — не меняется
+        if (s != null && s.packagingsEnabled() != null) {
+            jdbc.sql("SELECT dbo.admin_save_depositor_packagings(:dep::uuid, :on)")
+                    .param("dep", depositorId)
+                    .param("on", s.packagingsEnabled())
                     .query()
                     .listOfRows();
         }

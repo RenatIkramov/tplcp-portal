@@ -135,8 +135,7 @@ class TransferExcelTest extends PortalTestBase {
     @Test
     void transfersNeedTheRightToCreateThem() {
         PortalUser user = user();
-        inContext("UPDATE dbo.user_settings SET can_create_transfers = false"
-                + " WHERE user_id = (SELECT user_id FROM dbo.app_user WHERE login = '" + USER + "')");
+        revokeFromClient("doc.transfers");
         expectRejection(403, () -> templates.build(user, DocumentType.TRANSFERS));
         expectRejection(403, () -> imports.importFile(user, DocumentType.TRANSFERS, "Перемещение.xlsx",
                 new byte[]{1}));

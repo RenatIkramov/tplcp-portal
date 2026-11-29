@@ -43,7 +43,7 @@ import java.util.Set;
  * <p>Значение и его переводы сохраняются одной транзакцией: окно
  * показывает их вместе, и половина сохранения была бы хуже никакого.
  *
- * <p>Право — администратора портала ({@link AdminUserService#requireAdmin}).
+ * <p>Право — «Перечисления» (admin.enums, V161; {@link AdminUserService#require}).
  */
 @Service
 public class EnumValueService {
@@ -121,7 +121,7 @@ public class EnumValueService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> list(PortalUser actor) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.enums");
         List<Registry> registry = registry();
         List<Map<String, Object>> locales = locales();
         Map<String, Map<String, Long>> usage = usage();
@@ -177,7 +177,7 @@ public class EnumValueService {
      */
     @Transactional
     public Map<String, Object> save(PortalUser actor, String enumKey, String valueId, EnumValue v) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.enums");
         Registry r = registryOf(enumKey);
 
         String code = trim(v.code());
@@ -298,7 +298,7 @@ public class EnumValueService {
     /** Удалить значение, на которое ничего не ссылается. */
     @Transactional
     public Map<String, Object> delete(PortalUser actor, String enumKey, String valueId) {
-        users.requireAdmin(actor);
+        users.require(actor, "admin.enums");
         Registry r = registryOf(enumKey);
         Map<String, Object> current = values(r).stream()
                 .filter(x -> String.valueOf(x.get("value_id")).equals(valueId))
@@ -334,7 +334,9 @@ public class EnumValueService {
                         SELECT enum_key, code_column, has_symbol, text_key, code_pattern,
                                extra_column, extra_pattern, extra_label_key,
                                flag_column, flag_label_key, flag_hint_key
-                        FROM dbo.enum_registry ORDER BY sort_order
+                        FROM dbo.enum_registry
+                        WHERE NOT own_screen   -- роли ведутся своим экраном (V161)
+                        ORDER BY sort_order
                         """)
                 .query((rs, n) -> new Registry(rs.getString("enum_key"), rs.getString("code_column"),
                         rs.getBoolean("has_symbol"), rs.getString("text_key"),

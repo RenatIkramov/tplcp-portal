@@ -172,6 +172,7 @@
   function uiUser(sess, me){
     return Object.assign({
       role: sess.roleCode,
+      roleKind: sess.roleKind || '',
       login: sess.login,
       fullName: sess.fullName,
       position: me.position || '—',
@@ -186,32 +187,42 @@
    * Права и скрытые разделы из /api/me — одно место и для входа, и для
    * обновления настроек на лету (refreshSettings): прежде правило было
    * записано дважды.
+   *
+   * С аудита 28.11 (D1) — прямо из прав роли (me.permissions, V161), без
+   * прежних флажков hideBillingTab / canCreate…: их сервер больше не
+   * присылает. Права нет в списке — значит нельзя: прежде отсутствие
+   * флажка понималось как «можно», и кнопка была видна до отказа сервера.
+   * Свежие права заодно кладутся в сеанс — PORTAL.can видит то же.
    */
   function rightsOf(me){
+    const perms = Array.isArray(me.permissions) ? me.permissions : [];
+    if (PORTAL.session && Array.isArray(me.permissions)) PORTAL.session.permissions = perms;
+    const has = (/** @type {string} */ p) => perms.includes(p);
     const hidden = [];
     if (me.hideTransfersTab) hidden.push('transfers');
-    if (me.hideBillingTab) hidden.push('billing');
+    if (!has('view.billing')) hidden.push('billing');
     return {
       hiddenTabs: hidden,
-      hideServicesTab: me.hideServicesTab === true,
-      canCreateReceipts: me.canCreateReceipts !== false,
-      canCreateOrders: me.canCreateOrders !== false,
-      canCreateTransfers: me.canCreateTransfers !== false,
-      canUploadSkuExcel: me.canUploadSkuExcel !== false,
+      hideServicesTab: !has('view.services'),
+      canCreateReceipts: has('doc.receipts'),
+      canCreateOrders: has('doc.orders'),
+      canCreateTransfers: has('doc.transfers'),
+      canUploadSkuExcel: has('excel.sku'),
       // Своё право, а не право на товары: прежде здесь стояло
-      // me.canUploadSkuExcel, и снятая галочка «загрузка упаковок»
-      // не прятала кнопку — отказ человек получал уже после выбора файла.
-      canUploadPackagingExcel: me.canUploadPackagingExcel !== false
+      // право на товары, и снятая «загрузка упаковок» не прятала кнопку —
+      // отказ человек получал уже после выбора файла.
+      canUploadPackagingExcel: has('excel.packaging')
     };
   }
 
   function modeLabel(sess){
     const names = (sess.depositors || []).map(d => d.orgName).join(', ');
-    switch (sess.roleCode){
-      case 'manager':   return T('auth.text.manager_mode_depositors',
-                                 {names: names || T('common.text.none')});
+    // по виду роли (V161, V165), а не по коду: роли администратор заводит свои
+    switch (sess.roleKind){
       case 'admin':     return T('auth.text.administrator_mode_users_and_acces');
-      case 'staff':     return T('auth.text.warehouse_staff_mode_only_granted');
+      case 'office':    return T('auth.text.manager_mode_depositors', {names: sess.allDepositors
+                          ? T('admin.text.all_depositors') : (names || T('common.text.none'))});
+      case 'warehouse': return T('auth.text.warehouse_staff_mode_only_granted');
       default:          return T('auth.text.organization') + ': ' + (names || '—');
     }
   }
@@ -240,9 +251,10 @@
 
     applyTabs(user);
     applyCreateRights(user);
-    applyKits();
+    applyDepositorSections();
 
-    const admin = user.role === 'admin';
+    // раздел — тем, у кого есть хоть одно право администрирования (V161)
+    const admin = PORTAL.isAdmin();
     const show = (id, visible) => { const el = field(id); if (el) el.style.display = visible ? '' : 'none'; };
     show('adminTabBtn', admin);
     // Кнопок справочников портала здесь больше нет: типы, поклажедатели,
@@ -305,18 +317,19 @@
     // открытый раздел мог только что стать скрытым — applyTabs уведёт на заказы
     applyTabs(user);
     applyCreateRights(user);
-    applyKits();
+    applyDepositorSections();
   };
 
   /**
-   * Комплекты у клиента (V155): выключены — нет подвкладки «Комплекты»;
-   * открытая — уводим на «Товары».
+   * Комплекты (V155) и упаковки (V157) у клиента: выключены — нет их
+   * подвкладок в «Справочниках»; открытая уводит на «Товары».
    */
-  function applyKits(){
-    const on = PORTAL.kitsEnabled();
-    const btn = /** @type {HTMLElement | null} */ (document.querySelector('#view-references [data-refsub="kits"]'));
-    if (btn) btn.style.display = on ? '' : 'none';
-    if (!on && document.getElementById('ref-sub-kits')?.classList.contains('active')) window.showReferencesSub('sku');
+  function applyDepositorSections(){
+    [['kits', PORTAL.kitsEnabled()], ['packaging', PORTAL.packagingsEnabled()]].forEach(([sub, on]) => {
+      const btn = /** @type {HTMLElement | null} */ (document.querySelector('#view-references [data-refsub="' + sub + '"]'));
+      if (btn) btn.style.display = on ? '' : 'none';
+      if (!on && document.getElementById('ref-sub-' + sub)?.classList.contains('active')) window.showReferencesSub('sku');
+    });
   }
 
   /** Разделы меню, закрытые человеку (флаги видимости, этап 5). */

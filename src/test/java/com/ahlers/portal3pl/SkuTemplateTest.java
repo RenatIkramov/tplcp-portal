@@ -17,7 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.util.ArrayList;
@@ -354,14 +353,7 @@ class SkuTemplateTest extends PortalTestBase {
 
     @Test
     void templateRefusedWhenUploadDisabled() {
-        new TransactionTemplate(txManager).executeWithoutResult(tx ->
-                jdbc.sql("""
-                                INSERT INTO dbo.user_settings (user_id, can_upload_sku_excel)
-                                SELECT user_id, false FROM dbo.app_user WHERE login = :login
-                                ON CONFLICT (user_id) DO UPDATE SET can_upload_sku_excel = false
-                                """)
-                        .param("login", USER)
-                        .update());
+        revokeFromClient("excel.sku");
 
         signIn();
         // §6.3: право проверяется на сервере, а не скрытием кнопки.

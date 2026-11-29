@@ -462,8 +462,8 @@
 <div class="panel-head list-head">
 <h1><span data-i18n="references.button.products">Товары</span> <span class="count" id="skuCount"></span></h1>
 <div class="actions">
-<button class="btn" id="uploadSkuExcelBtn" data-i18n="receipts.button.import_from_excel" data-call="notify" data-args="[&quot;Диалог загрузки справочника товаров из Excel&quot;]">Загрузить из Excel</button>
-<button class="btn ghost" data-i18n="receipts.button.download_excel_template" data-call="notify" data-args="[&quot;Скачивается: Шаблон_Номенклатура.xlsx&quot;]">Скачать шаблон Excel</button>
+<button class="btn" id="uploadSkuExcelBtn" data-i18n="receipts.button.import_from_excel">Загрузить из Excel</button>
+<button class="btn ghost" id="skuTemplateBtn" type="button" data-i18n="receipts.button.download_excel_template">Скачать шаблон Excel</button>
 </div>
 <div class="head-tools">
 <button class="btn ghost" data-i18n="common.button.filters" data-call="openFilterPicker" data-args="[&quot;sku&quot;]">⚙ Фильтры</button>
@@ -492,8 +492,8 @@
 <div class="panel-head list-head">
 <h1><span data-i18n="references.title.packaging">Упаковки</span> <span class="count" id="packagingCount"></span></h1>
 <div class="actions">
-<button data-i18n="references.button.import_from_excel" class="btn" id="uploadPackagingExcelBtn" data-call="notify" data-args="[&quot;Диалог загрузки справочника упаковки из Excel&quot;]">Загрузить из Excel</button>
-<button data-i18n="references.button.download_excel_template" class="btn ghost" data-call="notify" data-args="[&quot;Скачивается: Шаблон_Упаковка.xlsx&quot;]">Скачать шаблон Excel</button>
+<button data-i18n="references.button.import_from_excel" class="btn" id="uploadPackagingExcelBtn">Загрузить из Excel</button>
+<button data-i18n="references.button.download_excel_template" class="btn ghost" id="packagingTemplateBtn" type="button">Скачать шаблон Excel</button>
 </div>
 <div class="head-tools">
 <button class="btn ghost" data-i18n="common.button.filters" data-call="openFilterPicker" data-args="[&quot;packaging&quot;]">⚙ Фильтры</button>
@@ -596,9 +596,6 @@
 <section class="view" id="view-billing">
 <div class="panel-head">
 <h1 data-i18n="common.button.billing">Биллинг</h1>
-<div class="actions">
-<button class="btn ghost" data-i18n="billing.button.export_to_excel" data-call="notify" data-args="[&quot;Экспорт тарифов и услуг в Excel&quot;]">Экспортировать в Excel</button>
-</div>
 </div>
 <div class="section-title" data-i18n="billing.title.service_price_list" style="margin-top:0;">Перечень оказываемых услуг с тарифами</div>
 <div class="table-card">
@@ -691,7 +688,7 @@
 <div class="panel-head">
 <div data-i18n="references.title.portal_users" class="section-title" style="margin:0;">Пользователи портала</div>
 <div class="actions" id="usersRefActions">
-<button data-i18n="references.button.create_user" class="btn primary" data-call="notify" data-args="[&quot;Открыта форма создания пользователя&quot;]">+ Создать пользователя</button>
+<button data-i18n="references.button.create_user" class="btn primary">+ Создать пользователя</button>
 </div>
 </div>
 <div class="table-card">
@@ -701,6 +698,9 @@
 </table>
 </div>
 </div>
+
+<!-- роли и права (V161): рисует js/portal/roles.js -->
+<div class="admin-sub" id="admin-sub-roles"></div>
 
 <div class="admin-sub" id="admin-sub-depositorsDir">
 <div class="panel-head">
@@ -1141,6 +1141,7 @@
 <script src="js/portal/contacts.js"></script>
 <script src="js/portal/languages.js"></script>
 <script src="js/portal/enum-values.js"></script>
+<script src="js/portal/roles.js"></script>
 <script src="js/portal/report-catalog.js"></script>
 <script src="js/portal/report-runs.js"></script>
 <script src="js/portal/integration.js"></script>

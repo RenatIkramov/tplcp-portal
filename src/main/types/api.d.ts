@@ -78,22 +78,31 @@ declare global {
     depositorCodes: string | null;
     depositorNames: string | null;
     warehouseNames: string | null;
-    hideBillingTab: boolean | null;
-    hideServicesTab: boolean | null;
-    canCreateReceipts: boolean | null;
-    canCreateOrders: boolean | null;
-    canCreateTransfers: boolean | null;
-    canUploadSkuExcel: boolean | null;
-    canUploadPackagingExcel: boolean | null;
-    canEditTransport: boolean | null;
+    /** вид роли (V161): depositor, warehouse, office */
+    roleKind: string | null;
     userStatusCode: string | null;
     userStatusName: string | null;
   }
 
-  /** Роль (dbo.admin_roles). */
+  /** Роль (dbo.admin_roles, V161): вид, стандартная ли, сколько людей, права. */
   interface AdminRole {
+    roleId: number;
     code: string;
     name: string;
+    baseName: string;
+    roleKind: 'depositor' | 'warehouse' | 'office' | 'admin';
+    isSystem: boolean;
+    users: number;
+    permissions: string[];
+  }
+
+  /** Право доступа (dbo.permission, V161). */
+  interface PermissionRow {
+    permCode: string;
+    groupCode: 'documents' | 'catalog' | 'view' | 'users' | 'admin';
+    textKey: string;
+    /** право действует только у роли этого вида (V162); null — у любой */
+    roleKind: 'depositor' | 'warehouse' | 'office' | 'admin' | null;
   }
 
   /** Поклажедатель для выбора администратором (dbo.admin_depositors). */
@@ -365,5 +374,7 @@ declare global {
     priceInOrders: boolean;
     /** «Используются комплекты» (V155). */
     kitsEnabled?: boolean;
+    /** «Используются упаковки» (V157). */
+    packagingsEnabled?: boolean;
   }
 }

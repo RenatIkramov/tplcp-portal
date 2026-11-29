@@ -526,29 +526,6 @@
     }
   }
 
-  /**
-   * Прячет кнопки «Загрузить из Excel», которые ещё ничего не делают.
-   *
-   * Загрузка сделана для товаров и упаковок. На поступлениях, заказах,
-   * перемещениях и отчётах кнопки остались заглушками
-   * из прототипа: нажатие показывает сообщение и всё. Кнопка, которая
-   * выглядит рабочей и не работает, хуже отсутствующей — человек
-   * решит, что загрузил.
-   *
-   * Вернуть легко: убрать этот вызов.
-   */
-  function hideStubs(){
-    const own = Object.keys(UPLOAD_BUTTONS);
-    document.querySelectorAll('button').forEach(btn => {
-      if (own.indexOf(btn.id) >= 0) return;
-      // заглушка прототипа: щелчок зовёт notify с таким сообщением (аудит A3)
-      const stub = btn.getAttribute('data-call') === 'notify' ? (btn.getAttribute('data-args') || '') : '';
-      if (/(Диалог загрузки|Загрузка ранее подготовленного)/.test(stub)){
-        btn.style.display = 'none';
-      }
-    });
-  }
-
   /** Кнопка «Загрузить из Excel» → что она грузит. */
   const UPLOAD_BUTTONS = {uploadSkuExcelBtn: 'sku', uploadPackagingExcelBtn: 'packaging'};
 
@@ -556,18 +533,17 @@
    * Подключение — сразу при загрузке страницы, а не по входу: см. то же
    * место в excel.js. Через `onLogin` администратор до выбора клиента
    * получал заглушку прототипа вместо загрузки.
+   *
+   * Других кнопок загрузки здесь нет: документы грузит doc-import.js.
    */
   function install(){
     Object.keys(UPLOAD_BUTTONS).forEach(id => {
       const btn = document.getElementById(id);
       if (btn && !btn.dataset.wired){
         btn.dataset.wired = '1';
-        btn.removeAttribute('data-call');
-        btn.removeAttribute('data-args');
         btn.onclick = () => pickFile(UPLOAD_BUTTONS[id]);
       }
     });
-    hideStubs();
   }
 
   if (document.readyState === 'loading'){

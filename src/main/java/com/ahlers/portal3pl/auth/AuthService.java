@@ -151,6 +151,30 @@ public class AuthService {
      * его показывает карточка документа (V108).
      */
     @Transactional(readOnly = true)
+    /**
+     * Вид роли и права вошедшего (V161) — для экрана: какие разделы
+     * и кнопки показывать. Сервер проверяет права сам, на каждом запросе.
+     */
+    public Map<String, Object> rights(String login) {
+        String kind = jdbc.sql("SELECT dbo.auth_role_kind_by_login(:login::text)")
+                .param("login", login).query(String.class).optional().orElse(null);
+        String[] perms = jdbc.sql("SELECT dbo.user_permissions(:login::text)")
+                .param("login", login)
+                .query((rs, n) -> (String[]) rs.getArray(1).getArray())
+                .single();
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("roleKind", kind);
+        out.put("permissions", List.of(perms));
+        // «все поклажедатели» — строке режима под шапкой (аудит 28.11, C2):
+        // вместо списка всех клиентов портала через запятую
+        out.put("allDepositors", Boolean.TRUE.equals(jdbc.sql("""
+                        SELECT u.all_depositors AND r.role_kind <> 'depositor'
+                          FROM dbo.app_user u JOIN dbo.enum_user_role r ON r.id = u.role_id
+                         WHERE lower(u.login) = lower(:login)
+                        """).param("login", login).query(Boolean.class).optional().orElse(false)));
+        return out;
+    }
+
     public List<Map<String, Object>> availableDepositors(String login) {
         return jdbc.sql("""
                         SELECT depositor_id::text AS "depositorId", code, org_name AS "orgName",
