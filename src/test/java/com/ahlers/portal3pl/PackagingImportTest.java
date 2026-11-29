@@ -536,7 +536,7 @@ class PackagingImportTest extends PortalTestBase {
                     data.getCell(i).setCellValue(value);
                 }
             }
-            assertEquals(H_SKU, headers.get(0), "товар — первым: без него строку не опознать");
+            assertEquals(H_SKU, headers.getFirst(), "товар — первым: без него строку не опознать");
             assertTrue(headers.contains(H_ORDER), "единица заказа в шаблоне: " + headers);
             assertFalse(headers.contains("Наименование"),
                     "наименование упаковки собирает экран, в шаблоне его нет: " + headers);

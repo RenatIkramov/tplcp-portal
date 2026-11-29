@@ -55,9 +55,9 @@ public class CurrentUser {
         if (login == null || login.isBlank()) {
             return false;
         }
-        return Boolean.TRUE.equals(jdbc.sql("SELECT dbo.user_has_permission(:login::text, :perm::text)")
+        return jdbc.sql("SELECT dbo.user_has_permission(:login::text, :perm::text)")
                 .param("login", login).param("perm", permission)
-                .query(Boolean.class).single());
+                .query(Boolean.class).single();
     }
 
     /** Разрешено ли пользователю править транспортный раздел (решение Р5; право doc.transport, V161). */

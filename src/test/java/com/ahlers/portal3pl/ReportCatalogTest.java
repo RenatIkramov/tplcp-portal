@@ -94,7 +94,7 @@ class ReportCatalogTest extends PortalTestBase {
         List<Map<String, Object>> params = (List<Map<String, Object>>) card.get("params");
         assertEquals(List.of("date_from", "date_to", "client"), params.stream().map(p -> p.get("key")).toList(),
                 "параметры не в порядке окна");
-        assertEquals(Map.of("ru", "Период с"), params.get(0).get("texts"));
+        assertEquals(Map.of("ru", "Период с"), params.getFirst().get("texts"));
         assertEquals(Boolean.TRUE, params.get(1).get("useCurrentDate"));
         assertEquals(Boolean.TRUE, params.get(2).get("hidden"), "код клиента подставляет портал — он скрыт сам");
 
@@ -162,7 +162,7 @@ class ReportCatalogTest extends PortalTestBase {
         List<Map<String, Object>> params = (List<Map<String, Object>>) mine.get("params");
         assertEquals(List.of("date_from", "date_to"), params.stream().map(p -> p.get("key")).toList(),
                 "экрану отдан параметр, который подставляет портал");
-        assertEquals("Период с", params.get(0).get("label"));
+        assertEquals("Период с", params.getFirst().get("label"));
         assertTrue(reports.clientReports("02").stream().noneMatch(r -> reportId.equals(r.get("reportId"))),
                 "отчёт показан не в своём разделе");
 

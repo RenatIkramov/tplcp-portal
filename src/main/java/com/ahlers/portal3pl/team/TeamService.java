@@ -119,11 +119,13 @@ public class TeamService {
     @Transactional
     public Map<String, Object> issuePassword(PortalUser actor, String userId) {
         String login = requireManaged(actor, userId);
-        boolean tooSoon = Boolean.TRUE.equals(jdbc.sql("""
-                        SELECT must_change_password
-                               AND password_changed_at > now() - make_interval(mins => :m)
+        // COALESCE: без отметки смены пароля сравнение дало бы NULL, а single()
+        // на NULL бросает исключение (найдено анализатором IDE, 29.11.2026)
+        boolean tooSoon = jdbc.sql("""
+                        SELECT COALESCE(must_change_password
+                               AND password_changed_at > now() - make_interval(mins => :m), false)
                           FROM dbo.app_user WHERE user_id = :id::uuid
-                        """).param("m", PASSWORD_PACE_MINUTES).param("id", userId).query(Boolean.class).single());
+                        """).param("m", PASSWORD_PACE_MINUTES).param("id", userId).query(Boolean.class).single();
         if (tooSoon) {
             throw Fail.tooManyRequests("error.team.password_too_often", "minutes", PASSWORD_PACE_MINUTES);
         }
@@ -208,10 +210,10 @@ public class TeamService {
         users.requireAny(actor, SCOPES);
         boolean mine;
         try {
-            mine = Boolean.TRUE.equals(jdbc.sql("SELECT dbo.team_can_manage(:login::text, :id::uuid)")
+            mine = jdbc.sql("SELECT dbo.team_can_manage(:login::text, :id::uuid)")
                     .param("login", actor.login())
                     .param("id", userId)
-                    .query(Boolean.class).single());
+                    .query(Boolean.class).single();
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
             mine = false;   // не идентификатор вовсе
         }

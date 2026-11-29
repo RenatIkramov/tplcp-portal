@@ -181,7 +181,7 @@
     const check = (/** @type {string} */ cls, /** @type {string} */ value, /** @type {string} */ label) =>
       '<label style="display:flex;align-items:center;gap:8px;font-size:13.5px;padding:4px 0;">'
       + '<input type="checkbox" class="' + cls + '" value="' + esc(value) + '"> ' + esc(label) + '</label>';
-    let access = '';
+    let access;
     if (role.roleKind === 'depositor'){
       access = '<div class="kv"><label for="teamNewClient">' + esc(T('team.label.client')) + '</label>'
         + '<select id="teamNewClient" class="kv-input kv-input-editable">'

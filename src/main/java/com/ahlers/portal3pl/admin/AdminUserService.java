@@ -354,11 +354,12 @@ public class AdminUserService {
      * сессии: роль или её права могли поменять уже после входа.
      */
     public boolean has(PortalUser actor, String permission) {
-        return Boolean.TRUE.equals(jdbc.sql("SELECT dbo.user_has_permission(:login::text, :perm::text)")
+        // EXISTS — NULL не бывает; single() на NULL сам бросил бы исключение
+        return jdbc.sql("SELECT dbo.user_has_permission(:login::text, :perm::text)")
                 .param("login", actor.login())
                 .param("perm", permission)
                 .query(Boolean.class)
-                .single());
+                .single();
     }
 
     /** Право обязательно: нет — 403 с названием права на языке человека. */

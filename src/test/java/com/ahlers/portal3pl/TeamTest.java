@@ -92,8 +92,8 @@ class TeamTest extends PortalTestBase {
     }
 
     private boolean active(String login) {
-        return Boolean.TRUE.equals(owner().jdbc.sql("SELECT is_active FROM dbo.app_user WHERE login = :l")
-                .param("l", login).query(Boolean.class).single());
+        return owner().jdbc.sql("SELECT is_active FROM dbo.app_user WHERE login = :l")
+                .param("l", login).query(Boolean.class).single();
     }
 
     @Test
@@ -321,5 +321,21 @@ class TeamTest extends PortalTestBase {
         owner().jdbc.sql("UPDATE dbo.app_user SET must_change_password = false WHERE login = :l")
                 .param("l", PEER).update();
         team.issuePassword(actor, peerId);
+    }
+
+    /**
+     * Смена пароля «положена», а отметки, когда пароль менялся, нет
+     * (учётка заведена до V-отметок или правкой базы): правило «не чаще
+     * раза в 5 минут» не должно падать на пустом сравнении — пароль
+     * выдаётся. Находка анализатора IDE 29.11.2026.
+     */
+    @Test
+    void passwordIsIssuedWhenChangeTimeIsUnknown() {
+        String own = depositorId(USER, DEPOSITOR);
+        create(DEP_ADMIN, "depositor_admin", List.of(own), true, null);
+        String peerId = create(PEER, "depositor", List.of(own), true, null);
+        owner().jdbc.sql("UPDATE dbo.app_user SET must_change_password = true, password_changed_at = NULL"
+                        + " WHERE login = :l").param("l", PEER).update();
+        team.issuePassword(as(DEP_ADMIN), peerId);
     }
 }

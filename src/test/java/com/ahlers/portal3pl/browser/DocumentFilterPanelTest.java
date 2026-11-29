@@ -324,13 +324,13 @@ class DocumentFilterPanelTest extends BrowserTestBase {
                 "() => document.querySelectorAll('#filterPickerList .col-item').length")).intValue();
         assertTrue(rows > 20, "в окне подозрительно мало строк: " + rows);
 
-        assertTrue(Boolean.TRUE.equals(page.evaluate("""
+        assertEquals(Boolean.TRUE, page.evaluate("""
                 () => {
                   const b = document.getElementById('filterPickerApply');
                   const r = b.getBoundingClientRect();
                   return r.top >= 0 && r.bottom <= window.innerHeight;
                 }
-                """)), "кнопка «Применить» вне экрана — её придётся искать прокруткой");
+                """), "кнопка «Применить» вне экрана — её придётся искать прокруткой");
         assertNoJsErrors();
     }
 

@@ -16,6 +16,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -41,13 +42,12 @@ class AdminReportRunsTest extends PortalTestBase {
     private String ready;
     private String failed;
     private UUID depositor;
-    private UUID other;
 
     @BeforeEach
     void addRuns() {
         QaReportRuns.removeAll(owner(), files);
         depositor = UUID.fromString(depositorId(USER, DEPOSITOR));
-        other = UUID.fromString(depositorId(OTHER_USER, OTHER_DEPOSITOR));
+        UUID other = UUID.fromString(depositorId(OTHER_USER, OTHER_DEPOSITOR));
         ready = QaReportRuns.add(owner(), files, depositor.toString(), "QA ready", "03", CONTENT);
         failed = QaReportRuns.add(owner(), files, other.toString(), "QA failed", "04", null);
     }
@@ -76,7 +76,7 @@ class AdminReportRunsTest extends PortalTestBase {
     @Test
     void adminSeesRunsOfEveryClient() {
         List<JsonNode> rows = ours(null, null, LocalDate.now(), null);
-        assertEquals(List.of(ready, failed).stream().sorted().toList(), ids(rows),
+        assertEquals(Stream.of(ready, failed).sorted().toList(), ids(rows),
                 "администратору видны не все запуски клиентов");
         JsonNode bad = rows.stream().filter(r -> failed.equals(r.get("runId").asString())).findFirst().orElseThrow();
         assertEquals("04", bad.get("statusCode").asString());

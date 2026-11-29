@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -150,7 +151,7 @@ class DocumentPagingTest extends PortalTestBase {
                         Map.of("pageSize", "200")))
                 .stream().map(r -> String.valueOf(r.get("docDate"))).toList();
         List<String> sorted = new ArrayList<>(dates);
-        sorted.sort((a, b) -> b.compareTo(a));
+        sorted.sort(Comparator.reverseOrder());
         assertEquals(sorted, dates, "список открылся не свежими документами сверху");
     }
 

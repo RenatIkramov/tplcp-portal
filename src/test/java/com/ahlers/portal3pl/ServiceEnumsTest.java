@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Служебные перечисления (V90): вместо английских слов в колонках —
@@ -54,9 +53,9 @@ class ServiceEnumsTest extends PortalTestBase {
         assertEquals("0", singleValue("SELECT count(*)::text FROM dbo.receipts WHERE origin !~ '^[0-9]{2}$'"));
         assertEquals("0", singleValue("SELECT count(*)::text FROM dbo.sync_run"
                 + " WHERE status !~ '^[0-9]{2}$' OR direction !~ '^[0-9]{2}$'"));
-        assertTrue(Integer.parseInt(singleValue("SELECT count(*)::text FROM dbo.enum_registry"
+        assertEquals(7, Integer.parseInt(singleValue("SELECT count(*)::text FROM dbo.enum_registry"
                 + " WHERE enum_key IN ('enum_user_status', 'enum_transport_state', 'enum_import_status',"
-                + " 'enum_import_kind', 'enum_sync_status', 'enum_sync_direction', 'enum_document_origin')")) == 7,
+                + " 'enum_import_kind', 'enum_sync_status', 'enum_sync_direction', 'enum_document_origin')")),
                 "все служебные перечисления видны на вкладке «Перечисления»");
     }
 }

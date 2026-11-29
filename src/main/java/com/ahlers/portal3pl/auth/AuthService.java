@@ -147,11 +147,6 @@ public class AuthService {
     }
 
     /**
-     * Поклажедатели, доступные пользователю (§6.4), — с номером договора:
-     * его показывает карточка документа (V108).
-     */
-    @Transactional(readOnly = true)
-    /**
      * Вид роли и права вошедшего (V161) — для экрана: какие разделы
      * и кнопки показывать. Сервер проверяет права сам, на каждом запросе.
      */
@@ -167,14 +162,19 @@ public class AuthService {
         out.put("permissions", List.of(perms));
         // «все поклажедатели» — строке режима под шапкой (аудит 28.11, C2):
         // вместо списка всех клиентов портала через запятую
-        out.put("allDepositors", Boolean.TRUE.equals(jdbc.sql("""
-                        SELECT u.all_depositors AND r.role_kind <> 'depositor'
+        out.put("allDepositors", jdbc.sql("""
+                        SELECT COALESCE(u.all_depositors AND r.role_kind <> 'depositor', false)
                           FROM dbo.app_user u JOIN dbo.enum_user_role r ON r.id = u.role_id
                          WHERE lower(u.login) = lower(:login)
-                        """).param("login", login).query(Boolean.class).optional().orElse(false)));
+                        """).param("login", login).query(Boolean.class).optional().orElse(false));
         return out;
     }
 
+    /**
+     * Поклажедатели, доступные пользователю (§6.4), — с номером договора:
+     * его показывает карточка документа (V108).
+     */
+    @Transactional(readOnly = true)
     public List<Map<String, Object>> availableDepositors(String login) {
         return jdbc.sql("""
                         SELECT depositor_id::text AS "depositorId", code, org_name AS "orgName",

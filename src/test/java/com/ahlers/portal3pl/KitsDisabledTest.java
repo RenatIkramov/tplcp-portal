@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -80,7 +81,7 @@ class KitsDisabledTest extends PortalTestBase {
 
         assertEquals(false, settings.save(admin, dep(), new DepositorSettingsService.Settings(h, r, o, false))
                 .get("kitsEnabled"));
-        assertEquals(false, stored());
+        assertFalse(stored());
         // без галочки комплектов (прежний вид запроса) — не меняется
         assertEquals(false, settings.save(admin, dep(), new DepositorSettingsService.Settings(h, r, o))
                 .get("kitsEnabled"));

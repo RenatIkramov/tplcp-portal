@@ -120,7 +120,7 @@ final class PersonalSettings {
                 if (found.isEmpty()) {
                     continue;
                 }
-                Map<String, Object> user = found.get(0);
+                Map<String, Object> user = found.getFirst();
                 Object userId = user.get("user_id");
                 Map<String, List<Map<String, Object>>> rows = new java.util.LinkedHashMap<>();
                 ROW_TABLES.forEach((table, columns) -> rows.put(table,

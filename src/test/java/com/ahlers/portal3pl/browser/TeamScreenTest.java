@@ -52,8 +52,8 @@ class TeamScreenTest extends BrowserTestBase {
     }
 
     private boolean active(String login) {
-        return Boolean.TRUE.equals(owner().jdbc.sql("SELECT is_active FROM dbo.app_user WHERE login = :l")
-                .param("l", login).query(Boolean.class).single());
+        return owner().jdbc.sql("SELECT is_active FROM dbo.app_user WHERE login = :l")
+                .param("l", login).query(Boolean.class).single();
     }
 
     @Test

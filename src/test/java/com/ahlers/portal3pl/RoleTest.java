@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -174,7 +175,7 @@ class RoleTest extends PortalTestBase {
         List<Map<String, Object>> history = audit.history(admin, "role", ROLE, null, null);
         assertFalse(history.isEmpty(), "правка роли не попала в журнал");
 
-        assertEquals(null, role(roles.delete(admin, ROLE), ROLE), "роль не удалилась");
+        assertNull(role(roles.delete(admin, ROLE), ROLE), "роль не удалилась");
     }
 
     @Test

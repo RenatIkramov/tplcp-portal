@@ -94,7 +94,7 @@ class KitsDisabledScreenTest extends BrowserTestBase {
         signInUi(ADMIN, ADMIN_PASSWORD);
         page.evaluate("id => portalSelectDepositor(id)", dep());
         waitForQuiet();
-        assertTrue(page.evaluate("() => PORTAL.kitsEnabled()").equals(Boolean.TRUE));
+        assertEquals(Boolean.TRUE, page.evaluate("() => PORTAL.kitsEnabled()"));
 
         page.evaluate("id => portalOpenPortalDir('depositorsDir', id)", dep());
         page.waitForSelector("#view-portaldir-detail.active #portalDirTabs [data-tab='sections']");

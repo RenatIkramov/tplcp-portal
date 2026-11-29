@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
@@ -70,7 +71,7 @@ class ContentPolicyTest extends BrowserTestBase {
         page.navigate(baseUrl() + "/");
         page.click("#qaBtn");
         waitForQuiet();
-        assertFalse("XSS".equals(page.title()), "встроенный обработчик выполнился — правило не действует");
+        assertNotEquals("XSS", page.title(), "встроенный обработчик выполнился — правило не действует");
         assertFalse(violations.isEmpty(), "браузер не сообщил о заблокированном скрипте");
     }
 }

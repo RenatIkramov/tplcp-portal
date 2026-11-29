@@ -167,8 +167,9 @@ declare global {
   interface PortalUiUser {
     role: string; login: string; fullName: string | null;
     position: string; organization: string; phone: string; lastLogin: string;
-    /** строка режима под шапкой: «Организация: …», «Режим администратора…» */
+    /** вид роли: depositor, warehouse, office, admin (V161, V165) */
     roleKind: string;
+    /** строка режима под шапкой: «Организация: …», «Режим администратора…» */
     modeLine: string; hiddenTabs: string[]; hideServicesTab: boolean;
     canCreateReceipts: boolean; canCreateOrders: boolean; canCreateTransfers: boolean;
     canUploadSkuExcel: boolean; canUploadPackagingExcel: boolean;

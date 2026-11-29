@@ -71,9 +71,9 @@ class KitStockTest extends PortalTestBase {
                          ORDER BY s.code LIMIT 2
                         """).param("dep", depositorId(USER, DEPOSITOR)).param("kit", KIT).query().listOfRows();
         assertEquals(2, pair.size(), "у клиента нет двух товаров с остатком на одном складе — проверять нечего");
-        warehouse = (String) pair.get(0).get("warehouse_id");
-        a = (String) pair.get(0).get("sku_id");
-        aCode = (String) pair.get(0).get("code");
+        warehouse = (String) pair.getFirst().get("warehouse_id");
+        a = (String) pair.getFirst().get("sku_id");
+        aCode = (String) pair.getFirst().get("code");
         b = (String) pair.get(1).get("sku_id");
         compose("[{\"code\": \"" + aCode + "\", \"qty\": 2}, {\"code\": \"" + pair.get(1).get("code") + "\", \"qty\": 3}]");
     }

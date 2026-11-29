@@ -107,7 +107,7 @@ class StockBalanceTest extends PortalTestBase {
         Numbers before = numbers(p);
         String order = order(p, 10);
         status("orders", order, "30");
-        fact("order_details", order, p, "picked_qty", 8);
+        fact("order_details", order, "picked_qty", 8);
         assertEquals(before.reserved.add(bd(10)), numbers(p).reserved, "до отгрузки резерв — весь заказ");
 
         status("orders", order, "51");
@@ -161,7 +161,7 @@ class StockBalanceTest extends PortalTestBase {
         assertEquals(before.incoming.add(bd(100)), numbers(p).incoming, "к получению — с подтверждения");
 
         status("receipts", receipt, "30");
-        fact("receipt_details", receipt, p, "accepted_qty", 40);
+        fact("receipt_details", receipt, "accepted_qty", 40);
         assertEquals(before.incoming.add(bd(60)), numbers(p).incoming, "принятое не вычтено из «к получению»");
 
         status("receipts", receipt, "60");
@@ -316,7 +316,7 @@ class StockBalanceTest extends PortalTestBase {
     }
 
     /** Фактическая запись строки — как её пришлёт WMS: та же строка, с партией (решение Р1). */
-    private void fact(String table, String docId, Pair p, String column, int qty) {
+    private void fact(String table, String docId, String column, int qty) {
         inContext("INSERT INTO dbo." + table + " (doc_id, line_number, sku_id, batch_number, " + column + ")"
                 + " SELECT doc_id, line_number, sku_id, 'QA-BATCH', " + qty + " FROM dbo." + table
                 + " WHERE doc_id = '" + docId + "'::uuid AND batch_number IS NULL");

@@ -37,10 +37,9 @@ class EnumTextTest extends PortalTestBase {
 
     @AfterEach
     void restore() {
-        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
-            jdbc.sql("DELETE FROM dbo.enum_text WHERE locale_id ="
-                    + " (SELECT locale_id FROM dbo.dictionary_locale WHERE code = 'kk')").update();
-        });
+        new TransactionTemplate(txManager).executeWithoutResult(tx ->
+                jdbc.sql("DELETE FROM dbo.enum_text WHERE locale_id ="
+                        + " (SELECT locale_id FROM dbo.dictionary_locale WHERE code = 'kk')").update());
     }
 
     /** Имя и обозначение единицы — так, как их получит любой запрос портала. */

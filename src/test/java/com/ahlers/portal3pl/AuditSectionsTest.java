@@ -9,6 +9,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -115,7 +116,7 @@ class AuditSectionsTest extends PortalTestBase {
             // переживёт, если не меньше трёх
             int general = db.sql("SELECT value::int FROM dbo.portal_setting WHERE setting_key = 'audit_retention_months'")
                     .query(Integer.class).single();
-            assertTrue(!left.contains("QA-SEC-SKU"), "запись раздела со сроком 2 мес. пережила очистку: " + left);
+            assertFalse(left.contains("QA-SEC-SKU"), "запись раздела со сроком 2 мес. пережила очистку: " + left);
             if (general > 3) {
                 assertEquals(List.of("QA-SEC-SUP"), left, "запись раздела с общим сроком удалена раньше срока");
             }

@@ -66,7 +66,7 @@ class LoginAuditTest extends PortalTestBase {
 
         assertEquals(List.of(0L, 0L, 0L, 1000L, 2000L, 4000L, 8000L, 8000L),
                 java.util.stream.IntStream.rangeClosed(1, 8)
-                        .mapToObj(n -> AuthService.delayFor(n)).toList(),
+                        .mapToObj(AuthService::delayFor).toList(),
                 "лестница задержки");
     }
 

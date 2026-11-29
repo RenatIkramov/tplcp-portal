@@ -46,7 +46,7 @@ class StatusTransportFlagTest extends PortalTestBase {
 
     @AfterEach
     void restoreFlags() {
-        before.forEach((code, on) -> setFlag(code, on));
+        before.forEach(this::setFlag);
     }
 
     private void setFlag(String code, boolean on) {

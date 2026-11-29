@@ -13,6 +13,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -98,11 +99,11 @@ class PackagingsDisabledTest extends PortalTestBase {
 
         assertEquals(false, settings.save(admin, dep(), new DepositorSettingsService.Settings(h, r, o, k, false))
                 .get("packagingsEnabled"));
-        assertEquals(false, stored());
+        assertFalse(stored());
         assertEquals(false, settings.save(admin, dep(), new DepositorSettingsService.Settings(h, r, o, k))
                 .get("packagingsEnabled"), "запрос без галочки упаковок её поменял");
         assertEquals(true, settings.save(admin, dep(), new DepositorSettingsService.Settings(h, r, o, k, true))
                 .get("packagingsEnabled"));
-        assertEquals(true, stored());
+        assertTrue(stored());
     }
 }

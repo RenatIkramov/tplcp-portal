@@ -33,11 +33,10 @@ class LocaleTest extends PortalTestBase {
     void restoreState() {
         // пробные переводы убираем; язык пользователя возвращает PortalTestBase
         new org.springframework.transaction.support.TransactionTemplate(txManager)
-                .executeWithoutResult(tx -> {
-                    jdbc.sql("DELETE FROM dbo.ui_text WHERE locale_id ="
-                                    + " (SELECT locale_id FROM dbo.dictionary_locale WHERE code = 'nl')")
-                            .update();
-                });
+                .executeWithoutResult(tx ->
+                        jdbc.sql("DELETE FROM dbo.ui_text WHERE locale_id ="
+                                        + " (SELECT locale_id FROM dbo.dictionary_locale WHERE code = 'nl')")
+                                .update());
     }
 
     /**

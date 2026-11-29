@@ -453,7 +453,7 @@ class DraftTest extends PortalTestBase {
 
         // Правка строки меняет качество
         drafts.updateLine(DocumentType.ORDERS, docId, 1, Map.of("quality", "03"));
-        assertEquals("03", rows(drafts.card(DocumentType.ORDERS, docId)).get(0).get("qualityCode"));
+        assertEquals("03", rows(drafts.card(DocumentType.ORDERS, docId)).getFirst().get("qualityCode"));
     }
 
     /** Имя качества — на языке пользователя, код — один на всех. */
@@ -464,12 +464,12 @@ class DraftTest extends PortalTestBase {
         String docId = orderDraft();
         drafts.replaceLines(DocumentType.ORDERS, docId, List.of(
                 Map.of("sku_id", skuId, "ordered_qty", 2, "quality", "02")));
-        assertEquals("Defective", rows(drafts.card(DocumentType.ORDERS, docId)).get(0).get("quality"));
+        assertEquals("Defective", rows(drafts.card(DocumentType.ORDERS, docId)).getFirst().get("quality"));
         PortalUser user = authService.authenticate(USER, USER_PASSWORD);
         localeOf(user, "ru");
         try {
             signIn();
-            assertEquals("Брак", rows(drafts.card(DocumentType.ORDERS, docId)).get(0).get("quality"));
+            assertEquals("Брак", rows(drafts.card(DocumentType.ORDERS, docId)).getFirst().get("quality"));
         } finally {
             owner().jdbc.sql("UPDATE dbo.app_user SET locale_id = NULL WHERE login = :login")
                     .param("login", USER).update();

@@ -306,12 +306,12 @@ class PortalTextsTest extends PortalTestBase {
             } else if (c == '/' && i + 1 < src.length() && src.charAt(i + 1) == '/') {
                 int j = src.indexOf('\n', i);
                 j = j < 0 ? src.length() : j;
-                out.append(" ".repeat(j - i));
+                out.repeat(' ', j - i);
                 i = j;
             } else if (c == '/' && i + 1 < src.length() && src.charAt(i + 1) == '*') {
                 int j = src.indexOf("*/", i + 2);
                 j = j < 0 ? src.length() : j + 2;
-                out.append(" ".repeat(j - i));
+                out.repeat(' ', j - i);
                 i = j;
             } else {
                 out.append(c);
